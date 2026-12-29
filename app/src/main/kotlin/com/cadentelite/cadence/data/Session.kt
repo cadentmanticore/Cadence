@@ -27,7 +27,7 @@ class Session(context: Context) : CookieSource {
         if (cached == null) {
             null
         } else {
-            Account(prefs.getString("name", "Google account")!!, prefs.getString("email", "")!!, prefs.getString("avatar", null))
+            Account(prefs.getString("name", "Google account")!!, prefs.getString("email", "")!!, prefs.getString("avatar", null), prefs.getString("handle", "").orEmpty())
         },
     )
     val account: StateFlow<Account?> = accountState
@@ -48,7 +48,7 @@ class Session(context: Context) : CookieSource {
     fun setAccount(account: Account) {
         accountState.value = account
         prefs.edit().putString("name", account.name).putString("email", account.email)
-            .putString("avatar", account.avatar).apply()
+            .putString("avatar", account.avatar).putString("handle", account.handle).apply()
     }
 
     fun signOut() {

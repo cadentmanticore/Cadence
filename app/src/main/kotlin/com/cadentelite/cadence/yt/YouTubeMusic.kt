@@ -16,7 +16,7 @@ enum class SearchFilter(val label: String, val params: String?) {
     PLAYLISTS("Playlists", "EgeKAQQoAEABagoQAxAEEAoQCRAF"),
 }
 
-data class Account(val name: String, val email: String, val avatar: String?)
+data class Account(val name: String, val email: String, val avatar: String?, val handle: String = "")
 
 class YouTubeMusic(val api: InnerTube) {
 
@@ -137,6 +137,7 @@ class YouTubeMusic(val api: InnerTube) {
             name = header["accountName"].runsText,
             email = header["email"].runsText.ifBlank { header["channelHandle"].runsText },
             avatar = header["accountPhoto"].findFirst("thumbnails").list.lastOrNull()["url"].str,
+            handle = header["channelHandle"].runsText,
         )
     }
 

@@ -35,13 +35,21 @@ jobs:
       - name: Prepare signing key
         env:
           KEYSTORE_B64: ${{ secrets.CADENCE_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.CADENCE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CADENCE_KEY_ALIAS }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/cadence.p12"
             echo "CADENCE_KEYSTORE=$RUNNER_TEMP/cadence.p12" >> "$GITHUB_ENV"
+            # Bake the signer fingerprint into the app so re-signed copies refuse to run.
+            SHA=$(keytool -list -v -keystore "$RUNNER_TEMP/cadence.p12" -storepass "$STORE_PASS" -alias "$KEY_ALIAS" | grep -m1 'SHA256:' | awk '{print $2}')
+            echo "CADENCE_SIGNER_SHA256=$SHA" >> "$GITHUB_ENV"
           else
             echo "::warning::No signing secrets set. Using temporary debug key."
           fi
+
+      - name: Resonance hub tests
+        run: node server/test.cjs
 
       - name: Unit tests
         run: gradle testDebugUnitTest --stacktrace
@@ -52,7 +60,7 @@ jobs:
           CADENCE_KEY_ALIAS: ${{ secrets.CADENCE_KEY_ALIAS }}
           CADENCE_KEY_PASSWORD: ${{ secrets.CADENCE_KEY_PASSWORD }}
         run: |
-          export CADENCE_VERSION_CODE=$((500 + GITHUB_RUN_NUMBER))
+          export CADENCE_VERSION_CODE=$((600 + GITHUB_RUN_NUMBER))
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export CADENCE_VERSION_NAME="$GITHUB_REF_NAME"; fi
           gradle assembleRelease --stacktrace
           mkdir -p dist-apk

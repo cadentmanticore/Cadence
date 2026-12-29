@@ -185,7 +185,7 @@ fun setAppIcon(context: Context, id: String) {
 private fun currentIcon(context: Context): String = appIcons.firstOrNull {
     context.packageManager.getComponentEnabledSetting(ComponentName(context.packageName, "com.cadentelite.cadence.icon.${it.id}")) ==
         PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-}?.id ?: "v5_solid_classic"
+}?.id ?: "v6_classic"
 
 @Composable
 internal fun IconGallery() {
@@ -204,10 +204,10 @@ internal fun IconGallery() {
             ) {
                 Box(
                     Modifier.size(68.dp).clip(RoundedCornerShape(18.dp))
-                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(icon.background), Color(icon.background2))))
                         .border(if (selected == icon.id) 3.dp else 1.dp, if (selected == icon.id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
+                    androidx.compose.foundation.Image(painterResource(icon.background), null, Modifier.size(68.dp))
                     Icon(painterResource(icon.foreground), icon.label, Modifier.size(96.dp), tint = Color.Unspecified)
                 }
                 Text(icon.label, style = MaterialTheme.typography.labelSmall, maxLines = 2, textAlign = TextAlign.Center)

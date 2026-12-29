@@ -7,7 +7,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -24,19 +23,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.palette.graphics.Palette
 import coil.imageLoader
 import coil.request.ImageRequest
 import com.cadentelite.cadence.settings.AccentSource
 import com.cadentelite.cadence.settings.AppBackground
-import com.cadentelite.cadence.settings.FontStyleOption
 import com.cadentelite.cadence.settings.Settings
 import com.cadentelite.cadence.settings.ThemeMode
 
@@ -158,23 +152,7 @@ fun CadenceTheme(settings: Settings, artUrl: String?, content: @Composable () ->
         )
     }
 
-    val family = when (settings.fontStyle) {
-        FontStyleOption.DEFAULT -> FontFamily.SansSerif
-        FontStyleOption.SERIF -> FontFamily.Serif
-        FontStyleOption.MONO -> FontFamily.Monospace
-        FontStyleOption.CONDENSED -> FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
-    }
-    val base = Typography()
-    fun TextStyle.f(weight: FontWeight? = null) = copy(fontFamily = family, fontWeight = weight ?: fontWeight)
-    val type = Typography(
-        displayLarge = base.displayLarge.f(FontWeight.Bold), displayMedium = base.displayMedium.f(FontWeight.Bold),
-        displaySmall = base.displaySmall.f(FontWeight.Bold), headlineLarge = base.headlineLarge.f(FontWeight.Bold),
-        headlineMedium = base.headlineMedium.f(FontWeight.Bold).copy(letterSpacing = (-0.5).sp),
-        headlineSmall = base.headlineSmall.f(FontWeight.Bold), titleLarge = base.titleLarge.f(FontWeight.Bold),
-        titleMedium = base.titleMedium.f(FontWeight.SemiBold), titleSmall = base.titleSmall.f(),
-        bodyLarge = base.bodyLarge.f(), bodyMedium = base.bodyMedium.f(), bodySmall = base.bodySmall.f(),
-        labelLarge = base.labelLarge.f(), labelMedium = base.labelMedium.f(), labelSmall = base.labelSmall.f(),
-    )
+    val type = cadenceTypography(settings.appFont, settings.textWeight)
     val r = settings.cornerRadius
     val shapes = Shapes(
         extraSmall = RoundedCornerShape((r * 0.35f).dp),

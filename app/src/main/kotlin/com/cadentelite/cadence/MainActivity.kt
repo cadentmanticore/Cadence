@@ -54,6 +54,16 @@ class MainActivity : FragmentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        com.cadentelite.cadence.security.Integrity.problem(this)?.let { why ->
+            setContent {
+                androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Black) {
+                    Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.Center) {
+                        Text("$why\nInstall Cadence from the official release page.", color = androidx.compose.ui.graphics.Color.White)
+                    }
+                }
+            }
+            return
+        }
         val graph = graph
         locked = graph.settings.value.appLock
         if (savedInstanceState == null) handle(intent)
@@ -137,6 +147,10 @@ class MainActivity : FragmentActivity() {
         if (intent.action == "android.service.quicksettings.action.QS_TILE_PREFERENCES") return
         if (intent.getBooleanExtra("openPlayer", false)) {
             pendingRoute.value = "player"
+            return
+        }
+        intent.getStringExtra("route")?.let {
+            if (it in setOf("search", "liked", "recognize", "together")) pendingRoute.value = it
             return
         }
         when (intent.action) {

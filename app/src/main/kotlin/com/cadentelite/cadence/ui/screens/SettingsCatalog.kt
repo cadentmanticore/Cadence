@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.cadentelite.cadence.settings.*
 import com.cadentelite.cadence.ui.LocalApp
 import com.cadentelite.cadence.ui.TextPrompt
+import com.cadentelite.cadence.ui.resource
 
 typealias Update = ((Settings) -> Settings) -> Unit
 
@@ -35,15 +36,18 @@ val settingsPages: Map<String, Pair<String, String>> = linkedMapOf(
     "appearance" to ("Themes & appearance" to "Gallery, theme studio, fonts, shapes"),
     "background" to ("App background" to "Solid color, live weather, blur, your own files"),
     "motion" to ("Animations & effects" to "Transitions, particles, haptics"),
-    "icons" to ("App icon" to "The Cadence logo in 24 finishes"),
+    "icons" to ("App icon" to "The Cadence mark in 24 colourways"),
     "layout" to ("Navigation & home" to "Tabs, home sections, lists"),
     "player" to ("Player" to "Layout, mini player, notification"),
     "gestures" to ("Gestures" to "Swipes, taps and holds"),
     "lyrics" to ("Lyrics" to "Word by word, providers, translation"),
     "playback" to ("Playback" to "Queue, behaviour, skipping"),
-    "audio" to ("Audio" to "Quality, crossfade, spatial, equalizer"),
+    "audio" to ("Audio" to "Studio sound, 8D, equalizer, nerd stats"),
+    "auto" to ("Android Auto" to "Tabs, tiles, buttons, resume in the car"),
+    "widgets" to ("Widgets" to "Ten home screen widgets and their style"),
+    "aod" to ("Always-on screen" to "Drag-and-drop clock, art and lyrics"),
     "sources" to ("Music sources & content" to "Providers, region, filters"),
-    "together" to ("Listen together" to "Rooms, invites, shared queue"),
+    "together" to ("Resonance" to "Protected rooms, search, chat, sharing"),
     "integrations" to ("Scrobbling" to "ListenBrainz and Last.fm"),
     "storage" to ("Downloads & storage" to "Offline quality, cache"),
     "privacy" to ("Privacy & security" to "App lock, history"),
@@ -108,9 +112,18 @@ val settingsEntries: List<Entry> = buildList {
     add(slider("appearance", "Dynamic colors", "Accent hue", 0f..360f, { "${it.toInt()}°" }, "color", show = dynamic, get = { it.accentHue }) { copy(accentHue = it, accent = AccentSource.CUSTOM) })
     add(slider("appearance", "Dynamic colors", "Accent strength", 0f..1f, pct, "saturation", show = dynamic, get = { it.accentSaturation }) { copy(accentSaturation = it) })
     add(slider("appearance", "Shape and type", "Corner roundness", 0f..36f, whole, "radius", get = { it.cornerRadius }) { copy(cornerRadius = it) })
-    add(choice("appearance", "Shape and type", "Font", FontStyleOption.entries, { it.label }, get = { it.fontStyle }) { copy(fontStyle = it) })
+    add(choice("appearance", "Shape and type", "Font", AppFont.entries, { it.label }, "typography typeface", get = { it.appFont }) { copy(appFont = it) })
+    add(slider("appearance", "Shape and type", "Text thickness", -100f..100f, { if (it == 0f) "Standard" else "%+d".format(it.toInt()) }, "font weight bold", steps = 3, live = false, get = { it.textWeight.toFloat() }) { copy(textWeight = it.toInt()) })
     add(slider("appearance", "Shape and type", "Text size", 0.8f..1.4f, pct, "font scale", live = false, get = { it.fontScale }) { copy(fontScale = it) })
     add(slider("appearance", "Shape and type", "Interface scale", 0.8f..1.2f, pct, "density zoom", live = false, get = { it.density }) { copy(density = it) })
+
+    add(choice("appearance", "Liquid glass", "Material", SurfaceStyle.entries, { it.label }, "glass frosted clear liquid 3d", get = { it.surfaceStyle }) { copy(surfaceStyle = it) })
+    val glass: (Settings) -> Boolean = { it.surfaceStyle != SurfaceStyle.SOLID }
+    add(slider("appearance", "Liquid glass", "Body", 0.2f..1f, pct, "opacity", show = glass, get = { it.glassOpacity }) { copy(glassOpacity = it) })
+    add(slider("appearance", "Liquid glass", "Light and rim", 0f..1f, pct, "shine specular", show = glass, get = { it.glassShine }) { copy(glassShine = it) })
+    add(slider("appearance", "Liquid glass", "Colour tint", 0f..1f, pct, show = glass, get = { it.glassTint }) { copy(glassTint = it) })
+    add(slider("appearance", "Liquid glass", "Fluid speed", 0f..1f, pct, "animation liquid", show = { it.surfaceStyle == SurfaceStyle.LIQUID }, get = { it.glassFlow }) { copy(glassFlow = it) })
+    add(toggle("appearance", "Liquid glass", "Light follows tilt", "Highlights move as you turn the phone", "sensor 3d", { it.surfaceStyle == SurfaceStyle.LIQUID }, { it.glassTilt }) { copy(glassTilt = it) })
 
     // Background
     add(block("background", "Background", "Choose background", "wallpaper scene sky anime cat clouds sun moon video image gif thumbnail off") { s, u -> BackgroundPicker(s, u) })
@@ -131,6 +144,9 @@ val settingsEntries: List<Entry> = buildList {
     add(slider("motion", "Effects", "Effect amount", 0.1f..1f, pct, "density", show = { it.effect != Effect.NONE }, get = { it.effectAmount }) { copy(effectAmount = it) })
     add(toggle("motion", "Effects", "Dancing bars in player", "Animated while music plays", "visualizer", get = { it.visualizer }) { copy(visualizer = it) })
     add(toggle("motion", "Touch", "Haptic feedback", keywords = "vibration", get = { it.haptics }) { copy(haptics = it) })
+
+    add(choice("motion", "Motion feel", "Spring character", MotionStyle.entries, { it.label }, "bouncy smooth snappy animation", get = { it.motionStyle }) { copy(motionStyle = it) })
+    add(choice("motion", "Motion feel", "Tab highlight", NavIndicator.entries, { it.label }, "navigation indicator", get = { it.navIndicator }) { copy(navIndicator = it) })
 
     add(block("icons", "App icon", "App icon", "logo launcher black white") { _, _ -> IconGallery() })
 
@@ -176,7 +192,18 @@ val settingsEntries: List<Entry> = buildList {
 
     // Lyrics
     add(toggle("lyrics", "Word by word", "Word by word lyrics", "When the provider has word timing", "karaoke", get = { it.wordByWord }) { copy(wordByWord = it) })
-    add(choice("lyrics", "Word by word", "Word animation", WordStyle.entries, { it.label }, "karaoke glow bounce", { it.wordByWord }, { it.wordStyle }) { copy(wordStyle = it) })
+    add(choice("lyrics", "Motion", "Animation style", LyricsAnim.entries, { it.label }, "karaoke glow bounce wave apple", get = { it.lyricsAnim }) { copy(lyricsAnim = it) })
+    add(slider("lyrics", "Motion", "Scroll spring", 0.4f..2.5f, { "%.1f×".format(it) }, "speed", get = { it.lyricsScrollSpeed }) { copy(lyricsScrollSpeed = it) })
+    add(slider("lyrics", "Motion", "Active line position", 0.1f..0.6f, pct, "anchor top center", get = { it.lyricsAnchor }) { copy(lyricsAnchor = it) })
+    add(slider("lyrics", "Motion", "Active line growth", 1f..1.2f, pct, "scale zoom", get = { it.lyricsActiveScale }) { copy(lyricsActiveScale = it) })
+    add(slider("lyrics", "Motion", "Highlight early by", 0f..600f, { "${it.toInt()} ms" }, "sync timing lead", get = { it.lyricsLeadMs.toFloat() }) { copy(lyricsLeadMs = it.toInt()) })
+    add(choice("lyrics", "Type", "Highlight colour", LyricsColor.entries, { it.label }, "white gradient", get = { it.lyricsColor }) { copy(lyricsColor = it) })
+    add(slider("lyrics", "Type", "Thickness", 400f..900f, { "${it.toInt()}" }, "font weight bold", steps = 4, get = { it.lyricsWeight.toFloat() }) { copy(lyricsWeight = it.toInt()) })
+    add(slider("lyrics", "Type", "Line height", 1f..1.6f, { "%.2f".format(it) }, "spacing", get = { it.lyricsSpacing }) { copy(lyricsSpacing = it) })
+    add(slider("lyrics", "Type", "Space between lines", 2f..28f, whole, "gap", get = { it.lyricsGap }) { copy(lyricsGap = it) })
+    add(slider("lyrics", "Type", "Unsung text strength", 0.1f..0.7f, pct, "dim opacity", get = { it.lyricsDim }) { copy(lyricsDim = it) })
+    add(slider("lyrics", "Type", "Glow strength", 0f..1f, pct, "neon", show = { it.lyricsAnim == LyricsAnim.GLOW }, get = { it.lyricsGlow }) { copy(lyricsGlow = it) })
+    add(slider("lyrics", "Type", "Blur strength", 0f..3f, { "%.1f".format(it) }, "soft", show = { it.lyricsBlur && Build.VERSION.SDK_INT >= 31 }, get = { it.lyricsBlurAmount }) { copy(lyricsBlurAmount = it) })
     add(slider("lyrics", "Look", "Lyrics text size", 16f..44f, whole, "font", get = { it.lyricsSize }) { copy(lyricsSize = it) })
     add(choice("lyrics", "Look", "Alignment", LyricsAlign.entries, { it.label }, get = { it.lyricsAlign }) { copy(lyricsAlign = it) })
     add(toggle("lyrics", "Look", "Blur other lines", show = { Build.VERSION.SDK_INT >= 31 }, get = { it.lyricsBlur }) { copy(lyricsBlur = it) })
@@ -210,6 +237,11 @@ val settingsEntries: List<Entry> = buildList {
     }
 
     // Audio
+    add(toggle("audio", "Studio", "Stable volume", "Keeps quiet and loud songs at a steady level", "loudness leveller night", get = { it.stableVolume }) { copy(stableVolume = it) })
+    add(slider("audio", "Studio", "Stable volume strength", 0.1f..1f, pct, show = { it.stableVolume }, get = { it.stableStrength }) { copy(stableStrength = it) })
+    add(slider("audio", "Studio", "Hiss reduction", 0f..1f, { if (it == 0f) "Off" else "${(it * 100).toInt()}%" }, "noise cancellation clean old recordings", get = { it.hissReduction }) { copy(hissReduction = it) })
+    add(slider("audio", "Studio", "Clarity", 0f..1f, { if (it == 0f) "Off" else "${(it * 100).toInt()}%" }, "treble detail golden", get = { it.clarity }) { copy(clarity = it) })
+    add(slider("audio", "Studio", "Deep bass", 0f..1f, { if (it == 0f) "Off" else "${(it * 100).toInt()}%" }, "bass boost golden", get = { it.bassEnhance }) { copy(bassEnhance = it) })
     add(choice("audio", "Quality", "Streaming quality", Quality.entries, { it.label }, "bitrate data saver", get = { it.quality }) { copy(quality = it) })
     add(choice("audio", "Quality", "Preferred format", Codec.entries, { it.label }, "codec opus aac", get = { it.codec }) { copy(codec = it) })
     add(toggle("audio", "Quality", "Hardware audio offload", "Saves battery on some phones. Disables effects and speed changes", get = { it.offload }) { copy(offload = it) })
@@ -218,8 +250,11 @@ val settingsEntries: List<Entry> = buildList {
     add(toggle("audio", "Levels", "Skip silence", get = { it.skipSilence }) { copy(skipSilence = it) })
     add(slider("audio", "Transitions", "Crossfade", 0f..12f, { if (it < 1) "Off" else "${it.toInt()}s" }, "mix overlap", steps = 11, get = { it.crossfadeSeconds.toFloat() }) { copy(crossfadeSeconds = it.toInt()) })
     add(slider("audio", "Transitions", "Fade in and out", 0f..10f, { if (it < 1) "Off" else "${it.toInt()}s" }, steps = 9, get = { it.fadeSeconds.toFloat() }) { copy(fadeSeconds = it.toInt()) })
-    add(toggle("audio", "Space", "8D spatial audio", "Slowly circles the sound. Use headphones", "surround", get = { it.spatial }) { copy(spatial = it) })
-    add(slider("audio", "Space", "8D circle time", 4f..30f, { "${it.toInt()}s" }, "spatial", show = { it.spatial }, get = { it.spatialSeconds }) { copy(spatialSeconds = it) })
+    add(toggle("audio", "Space", "8D spatial audio", "The sound orbits your head. Use headphones", "surround", get = { it.spatial }) { copy(spatial = it) })
+    add(slider("audio", "Space", "8D orbit time", 4f..30f, { "${it.toInt()}s" }, "spatial speed", show = { it.spatial }, get = { it.spatialSeconds }) { copy(spatialSeconds = it) })
+    add(slider("audio", "Space", "8D depth", 0.2f..1f, pct, "spatial strength", show = { it.spatial }, get = { it.spatialDepth }) { copy(spatialDepth = it) })
+    add(slider("audio", "Space", "8D room", 0f..1f, pct, "spatial reflections", show = { it.spatial }, get = { it.spatialRoom }) { copy(spatialRoom = it) })
+    add(slider("audio", "Space", "Stereo width", 0f..2f, pct, "wide narrow", get = { it.stereoWidth }) { copy(stereoWidth = it) })
     add(slider("audio", "Space", "Headphone crossfeed", 0f..1f, pct, "speaker like", get = { it.crossfeed }) { copy(crossfeed = it) })
     add(slider("audio", "Space", "Left / right balance", -1f..1f, { if (it == 0f) "Center" else if (it < 0) "Left ${(-it * 100).toInt()}%" else "Right ${(it * 100).toInt()}%" }, get = { it.balance }) { copy(balance = it) })
     add(toggle("audio", "Space", "Mono audio", keywords = "accessibility one ear", get = { it.mono }) { copy(mono = it) })
@@ -227,6 +262,40 @@ val settingsEntries: List<Entry> = buildList {
     add(slider("audio", "Speed", "Playback speed", 0.5f..2f, { "%.2f×".format(it) }, "tempo nightcore slowed", get = { it.speed }) { copy(speed = it) })
     add(slider("audio", "Speed", "Pitch", 0.5f..2f, { "%.2f×".format(it) }, "nightcore", get = { it.pitch }) { copy(pitch = it) })
     add(link("audio", "Equalizer", "Equalizer", "Presets, bands, bass, space and loudness", "equalizer", "eq bass boost virtualizer"))
+
+    add(toggle("audio", "Advanced: nerd stats", "Nerd stats on the player", "Codec, bitrate, buffer and more. Off by default", "debug technical", get = { it.nerdStats }) { copy(nerdStats = it) })
+    add(block("audio", "Advanced: nerd stats", "Nerd stats fields", "codec bitrate sample rate") { s, u ->
+        if (s.nerdStats) OrderEditor(NerdField.entries, s.nerdFields, { it.label }, minimum = 1) { v -> u { it.copy(nerdFields = v) } }
+    })
+    add(slider("audio", "Advanced: nerd stats", "Panel opacity", 0.2f..1f, pct, "nerd", show = { it.nerdStats }, get = { it.nerdOpacity }) { copy(nerdOpacity = it) })
+    add(toggle("audio", "Advanced: nerd stats", "Show at the top", null, "nerd position", { it.nerdStats }, { it.nerdTop }) { copy(nerdTop = it) })
+
+    // Android Auto
+    add(block("auto", "Car home", "Tabs in the car", "android auto order") { s, u ->
+        OrderEditor(AutoTab.entries, s.autoTabs, { it.label }, minimum = 1) { v -> u { it.copy(autoTabs = v) } }
+    })
+    add(slider("auto", "Car home", "Songs per home row", 4f..30f, whole, "android auto", get = { it.autoHomeCount.toFloat() }) { copy(autoHomeCount = it.toInt()) })
+    add(toggle("auto", "Car layout", "Songs as large tiles", "Instead of a list", "android auto grid", get = { it.autoGridSongs }) { copy(autoGridSongs = it) })
+    add(toggle("auto", "Car layout", "Playlists as tiles", keywords = "android auto grid", get = { it.autoGridFolders }) { copy(autoGridFolders = it) })
+    add(toggle("auto", "Car layout", "Shuffle all row", "At the top of every song list", "android auto", get = { it.autoShuffleRow }) { copy(autoShuffleRow = it) })
+    add(toggle("auto", "Driving", "Resume when the car connects", "Continues your queue", "android auto autoplay", get = { it.autoPlayOnConnect }) { copy(autoPlayOnConnect = it) })
+    add(toggle("auto", "Driving", "Online search from the car", "Off searches only music on this phone", "android auto voice", get = { it.autoSearchOnline }) { copy(autoSearchOnline = it) })
+    add(toggle("auto", "Driving", "Online discovery shelves", keywords = "android auto data", get = { it.autoOnlineShelves }) { copy(autoOnlineShelves = it) })
+    add(toggle("auto", "Car player buttons", "Start radio button", keywords = "android auto", get = { it.autoRadioButton }) { copy(autoRadioButton = it) })
+    add(toggle("auto", "Car player buttons", "10 second seek buttons", keywords = "android auto rewind forward", get = { it.autoSeekButtons }) { copy(autoSeekButtons = it) })
+
+    // Widgets
+    add(choice("widgets", "Style", "Widget theme", WidgetTheme.entries, { it.label }, "home screen", get = { it.widgetTheme }) { copy(widgetTheme = it) })
+    add(choice("widgets", "Style", "Widget font", AppFont.entries.filter { it.resource() != null }, { it.label }, "typography", get = { it.widgetFont }) { copy(widgetFont = it) })
+    add(slider("widgets", "Style", "Widget text size", 0.8f..1.3f, pct, "font", live = false, get = { it.widgetTextScale }) { copy(widgetTextScale = it) })
+    add(slider("widgets", "Style", "Background opacity", 0f..1f, pct, "transparent", live = false, get = { it.widgetOpacity }) { copy(widgetOpacity = it) })
+    add(slider("widgets", "Style", "Corner roundness", 0f..48f, whole, "shape", live = false, get = { it.widgetCorner }) { copy(widgetCorner = it) })
+    add(block("widgets", "Add to home screen", "Add a widget", "pin poster orb ring vinyl clock shortcuts") { _, _ -> PinWidgetRows() })
+
+    add(choice("gestures", "Player", "Swipe the pill down", SwipeDownAction.entries, { it.label }, "close exit dismiss notification", get = { it.swipeDown }) { copy(swipeDown = it, miniDismiss = it != SwipeDownAction.OFF) })
+    add(link("player", "Layout", "Arrange the player", "Drag blocks into your own order, with a preview", "playerlayout", "drag drop customize reorder"))
+    add(link("aod", "Always-on screen", "Design the always-on screen", "Drag anything anywhere, then start it", "aodedit", "aod ambient clock lock"))
+    add(link("aod", "Always-on screen", "Start always-on screen now", "Full screen, dim and burn-in safe", "ambient", "aod"))
 
     // Sources
     add(choice("sources", "Search in", "Music source", MusicSource.entries, { it.label }, "provider soundcloud bandcamp youtube", get = { it.musicSource }) { copy(musicSource = it) })
@@ -247,7 +316,6 @@ val settingsEntries: List<Entry> = buildList {
     add(slider("layout", "Navigation bar", "Space at the sides", 0f..48f, whole, "width margin", get = { it.navSideMargin }) { copy(navSideMargin = it) })
     add(slider("player", "Mini player", "Pill roundness", 0f..42f, whole, "corner radius", get = { it.miniCorner }) { copy(miniCorner = it) })
     add(toggle("player", "Mini player", "Round artwork in the pill", keywords = "circle", get = { it.miniRoundArt }) { copy(miniRoundArt = it) })
-    add(toggle("gestures", "Player", "Swipe the pill down to close it", "Stops playback and removes the notification", "dismiss", get = { it.miniDismiss }) { copy(miniDismiss = it) })
     add(text("sources", "My server (Subsonic / Navidrome)", "Server URL", "https://music.example.com", "Not set", keywords = "lossless flac self hosted", get = { it.subsonicUrl }) { copy(subsonicUrl = it) })
     add(text("sources", "My server (Subsonic / Navidrome)", "Server user", "Username", "Not set", get = { it.subsonicUser }) { copy(subsonicUser = it) })
     add(text("sources", "My server (Subsonic / Navidrome)", "Server password", "Password", "Not set", secret = true, get = { it.subsonicPassword }) { copy(subsonicPassword = it) })
@@ -256,12 +324,12 @@ val settingsEntries: List<Entry> = buildList {
     add(text("backup", "WebDAV", "WebDAV user", "Username", "Not set", get = { it.webdavUser }) { copy(webdavUser = it) })
     add(text("backup", "WebDAV", "WebDAV password", "App password", "Not set", secret = true, get = { it.webdavPassword }) { copy(webdavPassword = it) })
     // Listen together
-    add(link("together", "Listen together", "Open Listen together", "Start or join a room", "together", "friends room sync party"))
-    add(text("together", "Listen together", "Your name", "What friends see", "Cadence listener", get = { it.togetherName }) { copy(togetherName = it.take(30)) })
-    add(toggle("together", "Listen together", "Tell me about join requests", get = { it.togetherNotify }) { copy(togetherNotify = it) })
-    add(text("together", "Server", "Server address", "wss://…/ws", "Default", keywords = "metroserver relay", get = { it.togetherServer }) {
+    add(link("together", "Resonance", "Open Resonance", "Host a protected room or join one", "together", "friends room sync party listen together"))
+    add(toggle("together", "Resonance", "Tell me about join requests", get = { it.togetherNotify }) { copy(togetherNotify = it) })
+    add(text("together", "Server", "Sync server", "wss://…/ws", "Default", keywords = "metroserver relay", get = { it.togetherServer }) {
         copy(togetherServer = it.ifBlank { Settings().togetherServer })
     })
+    add(text("together", "Server", "Resonance hub (search and chat)", "https://your-hub.example.com", "Not set. See server/README.md", keywords = "public rooms directory", get = { it.resonanceDirectory }) { copy(resonanceDirectory = it) })
 
     // Scrobbling
     add(text("integrations", "ListenBrainz", "ListenBrainz token", "From listenbrainz.org settings", "Off", secret = true, keywords = "scrobble", get = { it.listenBrainzToken }) { copy(listenBrainzToken = it) })

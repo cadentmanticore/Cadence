@@ -52,7 +52,7 @@ fun AboutScreen() {
             item {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(112.dp).clip(RoundedCornerShape(32.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(156.dp), tint = Color.Unspecified)
+                        Icon(painterResource(R.drawable.ic_brand), null, Modifier.size(120.dp), tint = Color.Unspecified)
                     }
                     Text("Cadence", style = MaterialTheme.typography.headlineLarge)
                     Text("Version ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant)

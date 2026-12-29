@@ -34,6 +34,9 @@ data class Room(
     val suggestions: List<Suggestion> = emptyList(),
     val current: Track? = null,
     val queue: List<Track> = emptyList(),
+    val rules: RoomRules = RoomRules(),
+    val chat: List<ChatMessage> = emptyList(),
+    val chatError: String? = null,
 ) {
     val joined get() = code.isNotEmpty()
 }
@@ -45,6 +48,13 @@ data class Room(
 class Together(private val graph: Graph) {
     private val mutable = MutableStateFlow<Room?>(null)
     val room: StateFlow<Room?> = mutable
+
+    val hub = Hub(graph)
+    private var rules = RoomRules()
+    private var password = ""
+    private val strikes = HashMap<String, Int>()
+    /** Why the last join failed, so the screen can ask for a password. */
+    val rejection = MutableStateFlow<String?>(null)
 
     private var socket: WebSocket? = null
     private var token: String? = null
@@ -63,8 +73,91 @@ class Together(private val graph: Graph) {
     private val http by lazy { graph.http.newBuilder().pingInterval(20, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build() }
     private fun serverNow() = System.currentTimeMillis() + offset
 
-    fun create(name: String) = open("create_room", Out().text(1, name))
-    fun join(code: String, name: String) = open("join_room", Out().text(1, code.trim().uppercase()).text(2, name))
+    /** The account's YouTube handle, or a random guest id that stays the same on this phone. */
+    fun identity(): String {
+        graph.session.account.value?.let { account ->
+            val handle = account.handle.ifBlank { account.name }
+            if (handle.isNotBlank()) return handle.take(24)
+        }
+        val existing = graph.settings.value.guestId
+        if (existing.isNotBlank()) return existing
+        return Safety.guestId().also { id -> graph.settings.update { it.copy(guestId = id) } }
+    }
+
+    private val signedIn get() = graph.session.account.value != null
+
+    fun create(wanted: RoomRules) {
+        val name = identity()
+        // Guests are marked so a host can keep the room to signed in people.
+        open("create_room", Out().text(1, name))
+        rules = wanted.copy(password = if (wanted.access == Access.PASSWORD) wanted.password else wanted.password)
+        password = rules.password
+        update { it.copy(rules = rules) }
+    }
+
+    fun join(code: String, secret: String) {
+        val clean = code.trim().uppercase()
+        rejection.value = null
+        open("join_room", Out().text(1, clean).text(2, Safety.doorName(identity(), clean, secret)))
+        password = secret
+    }
+
+    /** The key that opens this room's chat on the hub. */
+    fun chatKey() = room.value?.let { Safety.accessKey(it.code, password) }.orEmpty()
+
+    fun say(text: String, share: Share? = null) {
+        val r = room.value ?: return
+        val clean = text.trim().take(400)
+        if (clean.isEmpty() && share == null) return
+        val visible = listOfNotNull(clean, share?.title) + share?.songs.orEmpty().map { "${it.title} ${it.artist}" }
+        if (visible.any { !Safety.isAllowed(it, rules.blockedWords) }) {
+            toast("That breaks the no sexual content rule")
+            return
+        }
+        graph.scope.launch {
+            runCatching { hub.post(r.code, identity(), clean, share, chatKey()) }.onFailure { toast(it.message ?: "Not sent") }
+        }
+    }
+
+    /** Keeps the hub listing alive and collects new messages. Quietly does nothing without a hub. */
+    private fun hubLoop() {
+        jobs += graph.scope.launch {
+            var last = 0L
+            var beat = 0
+            while (isActive) {
+                val r = room.value
+                if (r != null && r.joined && hub.configured) {
+                    runCatching {
+                        if (r.host && beat % 10 == 0) hub.announce(r.code, identity(), r.members.size.coerceAtLeast(1), rules)
+                        val fresh = hub.messages(r.code, last, chatKey()).filter {
+                            Safety.isAllowed(it.text) && Safety.isAllowed(it.share?.title.orEmpty())
+                        }
+                        if (fresh.isNotEmpty()) last = fresh.maxOf { it.id }
+                        update { it.copy(chat = (it.chat + fresh).distinctBy { m -> m.id }.takeLast(200), chatError = null) }
+                        beat++
+                    }.onFailure { e -> update { it.copy(chatError = e.message) } }
+                }
+                delay(3_000)
+            }
+        }
+    }
+
+    /** The host's door policy. Returns why someone may not come in, or null if they may. */
+    private fun refusal(wire: String): String? {
+        val name = Safety.displayName(wire)
+        val r = room.value ?: return "Room closed"
+        return when {
+            (strikes[name] ?: 0) >= 5 -> "Too many attempts"
+            !Safety.isAllowed(name, rules.blockedWords) -> "That name is not allowed"
+            !rules.allowGuests && name.startsWith("Guest-") -> "This room is for signed in listeners"
+            r.members.size >= rules.maxPeople -> "The room is full"
+            !Safety.proofMatches(wire, r.code, rules.password) -> {
+                strikes[name] = (strikes[name] ?: 0) + 1
+                "PASSWORD"
+            }
+            else -> null
+        }
+    }
 
     private fun open(type: String, payload: Out) {
         leave()
@@ -134,10 +227,16 @@ class Together(private val graph: Graph) {
         token = null
         sentTrack = null
         attempts = 0
+        val closing = room.value
+        if (closing?.host == true && hub.configured) graph.scope.launch { runCatching { hub.close(closing.code) } }
+        rules = RoomRules()
+        password = ""
+        strikes.clear()
         mutable.value = null
     }
 
     private fun stopJobs() {
+        graph.player.nudge(1f)
         jobs.forEach { it.cancel() }
         jobs.clear()
     }
@@ -167,8 +266,9 @@ class Together(private val graph: Graph) {
             "room_created" -> {
                 token = p.text(3)
                 attempts = 0
-                update { it.copy(code = p.text(1), selfId = p.text(2), host = true, status = "Share the code to invite people", members = listOf(Member(p.text(2), myName(), true))) }
+                update { it.copy(code = p.text(1), selfId = p.text(2), host = true, status = "You are hosting", members = listOf(Member(p.text(2), identity(), true))) }
                 startHosting()
+                hubLoop()
             }
             "join_approved" -> {
                 token = p.text(3)
@@ -176,6 +276,7 @@ class Together(private val graph: Graph) {
                 update { it.copy(code = p.text(1), selfId = p.text(2), host = false, status = "Listening with the host") }
                 p.message(4)?.let { applyState(it) }
                 startFollowing()
+                hubLoop()
             }
             "reconnected" -> {
                 attempts = 0
@@ -183,16 +284,30 @@ class Together(private val graph: Graph) {
                 update { it.copy(host = host, status = "Reconnected") }
                 p.message(3)?.let { if (!host) applyState(it) else readMembers(it) }
                 if (host) startHosting() else startFollowing()
+                hubLoop()
             }
             "join_request" -> {
-                val ask = Ask(p.text(1), p.text(2))
-                update { it.copy(asks = it.asks.filterNot { a -> a.id == ask.id } + ask) }
-                if (graph.settings.value.togetherNotify) toast("${ask.name} wants to join")
+                val id = p.text(1)
+                val wire = p.text(2)
+                val why = refusal(wire)
+                if (why != null) {
+                    send("reject_join", Out().text(1, id).text(2, why))
+                } else if (!rules.askBeforeJoin) {
+                    send("approve_join", Out().text(1, id))
+                } else {
+                    val ask = Ask(id, Safety.displayName(wire))
+                    update { it.copy(asks = it.asks.filterNot { a -> a.id == ask.id } + ask) }
+                    if (graph.settings.value.togetherNotify) toast("${ask.name} wants to join")
+                }
             }
-            "join_rejected" -> fail(p.text(1).ifBlank { "The host declined" })
+            "join_rejected" -> {
+                val why = p.text(1).ifBlank { "The host declined" }
+                rejection.value = why
+                fail(if (why == "PASSWORD") "Enter the room password" else why)
+            }
             "user_joined" -> {
-                update { r -> r.copy(members = r.members.filterNot { it.id == p.text(1) } + Member(p.text(1), p.text(2), false), asks = r.asks.filterNot { it.id == p.text(1) }) }
-                toast("${p.text(2)} joined")
+                update { r -> r.copy(members = r.members.filterNot { it.id == p.text(1) } + Member(p.text(1), Safety.displayName(p.text(2)), false), asks = r.asks.filterNot { it.id == p.text(1) }) }
+                toast("${Safety.displayName(p.text(2))} joined")
                 if (room.value?.host == true) sentTrack = null
             }
             "user_left" -> update { r -> r.copy(members = r.members.filterNot { it.id == p.text(1) }) }
@@ -206,12 +321,17 @@ class Together(private val graph: Graph) {
                 pingLoop()
                 sentTrack = null
                 if (mine) startHosting() else startFollowing()
+                hubLoop()
             }
             "kicked" -> fail(p.text(1).ifBlank { "You were removed from the room" })
             "sync_playback" -> if (room.value?.host == false) applyAction(p)
             "sync_state" -> if (room.value?.host == false) applyTrack(p.message(1), p.queueOf(5), p.bool(2), p.int(3), p.int(4))
             "suggestion_received" -> p.message(4)?.let { t ->
-                val s = Suggestion(p.text(1), p.text(3), t.track())
+                val s = Suggestion(p.text(1), Safety.displayName(p.text(3)), t.track())
+                if (!rules.allowSuggestions || !Safety.isAllowed("${s.track.title} ${s.track.artist}", rules.blockedWords)) {
+                    send("reject_suggestion", Out().text(1, s.id))
+                    return@let
+                }
                 update { it.copy(suggestions = it.suggestions + s) }
                 toast("${s.from} suggests ${s.track.title}")
             }
@@ -231,10 +351,9 @@ class Together(private val graph: Graph) {
     }
 
     private fun toast(message: String) = Toast.makeText(graph.context, message, Toast.LENGTH_SHORT).show()
-    private fun myName() = graph.settings.value.togetherName.ifBlank { "Cadence listener" }
 
     private fun readMembers(state: In) {
-        val members = state.messages(3).map { Member(it.text(1), it.text(2), it.bool(3), it.bool(4)) }
+        val members = state.messages(3).map { Member(it.text(1), Safety.displayName(it.text(2)), it.bool(3), it.bool(4)) }
         if (members.isNotEmpty()) update { it.copy(members = members) }
     }
 
@@ -293,13 +412,20 @@ class Together(private val graph: Graph) {
         val current = room.value?.current ?: return
         if (graph.player.state.value.track?.id != current.id) return
         if (force || graph.player.state.value.isPlaying != playing) graph.player.setPlaying(playing)
-        if (abs(graph.player.position - expected()) > if (force) 700 else 1800) graph.player.seekTo(expected())
+        val drift = expected() - graph.player.position
+        if (abs(drift) > if (force) 700 else 1500) {
+            graph.player.seekTo(expected())
+            graph.player.nudge(1f)
+        } else {
+            // Catch up or ease back by three percent, which cannot be heard.
+            graph.player.nudge(if (!playing || abs(drift) < 120) 1f else if (drift > 0) 1.03f else 0.97f)
+        }
     }
 
     private fun startFollowing() {
         jobs += graph.scope.launch {
             while (isActive) {
-                delay(2_500)
+                delay(1_000)
                 if (!graph.player.state.value.buffering) align(false)
             }
         }
@@ -323,6 +449,8 @@ class Together(private val graph: Graph) {
                 val state = graph.player.state.value
                 val track = state.track ?: continue
                 if (track.isLocal) continue
+                // Family rule: songs the room does not allow are never announced to listeners.
+                if (!rules.allowExplicit && (track.explicit || !Safety.isAllowed(track.title, rules.blockedWords))) continue
                 val position = graph.player.position
                 val now = SystemClock.elapsedRealtime()
                 val upcoming = state.queue.drop(state.index + 1).filterNot { it.isLocal }.take(30)

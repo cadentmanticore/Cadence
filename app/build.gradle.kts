@@ -12,10 +12,11 @@ android {
 
     defaultConfig {
         applicationId = "com.cadentelite.cadence"
-        minSdk = 27
+        minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("CADENCE_VERSION_CODE")?.toIntOrNull() ?: 500
-        versionName = System.getenv("CADENCE_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "5.00"
+        versionCode = System.getenv("CADENCE_VERSION_CODE")?.toIntOrNull() ?: 600
+        versionName = System.getenv("CADENCE_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "6.00"
+        buildConfigField("String", "SIGNER_SHA256", "\"${System.getenv("CADENCE_SIGNER_SHA256").orEmpty()}\"")
     }
 
     // Signing keys are read from the environment only. They are never stored in the repository.
@@ -95,6 +96,7 @@ dependencies {
     implementation(libs.serialization)
     implementation(libs.coroutines.guava)
     implementation(libs.reorderable)
+    implementation(libs.haze)
     implementation(libs.newpipe)
     testImplementation(libs.junit)
 }

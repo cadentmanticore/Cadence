@@ -125,6 +125,7 @@ import com.cadentelite.cadence.settings.ArtShape
 import com.cadentelite.cadence.settings.ButtonStyle
 import com.cadentelite.cadence.settings.PlayerBackground
 import com.cadentelite.cadence.settings.PlayerStyle
+import com.cadentelite.cadence.settings.PlayerBlock
 import com.cadentelite.cadence.settings.ProgressStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -171,7 +172,8 @@ fun PlayerSheet(
     var dismiss by remember { mutableFloatStateOf(0f) }
     val dismissDistance = with(density) { (miniHeight + bottomOffset + 24.dp).toPx() }
     LaunchedEffect(track.id) { dismiss = 0f }
-    val canDismiss by rememberUpdatedState(settings.miniDismiss)
+    val canDismiss by rememberUpdatedState(settings.miniDismiss && settings.swipeDown != com.cadentelite.cadence.settings.SwipeDownAction.OFF)
+    val context = androidx.compose.ui.platform.LocalContext.current
     val drag = rememberDraggableState { delta ->
         if (canDismiss && expansion.value <= 0.001f && (delta > 0 || dismiss > 0f)) {
             dismiss = (dismiss + delta).coerceAtLeast(0f)
@@ -188,6 +190,9 @@ fun PlayerSheet(
                     haptic()
                     animate(dismiss, dismissDistance, animationSpec = tween(180)) { value, _ -> dismiss = value }
                     app.player.dismiss()
+                    if (settings.swipeDown == com.cadentelite.cadence.settings.SwipeDownAction.EXIT) {
+                        (context as? android.app.Activity)?.finishAndRemoveTask()
+                    }
                 } else {
                     animate(dismiss, 0f, animationSpec = spring()) { value, _ -> dismiss = value }
                 }
@@ -222,7 +227,7 @@ fun PlayerSheet(
                 clip = true
                 alpha = 1f - (dismiss / dismissDistance).coerceIn(0f, 1f) * 0.7f
             }
-            .background(surface)
+            .then(if (visible) Modifier.background(surface) else Modifier.cadenceSurface(RoundedCornerShape(corner), surface))
             .then(vertical),
     ) {
         if (visible) {
@@ -376,72 +381,90 @@ private fun FullPlayer(state: PlayerState, track: Track, settled: Boolean) {
     PlayerBackdrop(track, settings.playerBackground, immersive)
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (panel != Panel.ART) panel = Panel.ART else app.collapsePlayer() }) {
-                Icon(Icons.Rounded.KeyboardArrowDown, "Close", Modifier.size(32.dp))
-            }
-            Column(Modifier.weight(1f).padding(start = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    when (panel) {
-                        Panel.ART -> "Now playing"
-                        Panel.LYRICS -> "Lyrics"
-                        Panel.QUEUE -> "Queue"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                if (track.album != null) {
-                    Text(
-                        track.album, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            var casting by remember { mutableStateOf(false) }
-            if (casting) CastSheet { casting = false }
-            IconButton(onClick = { casting = true }) { Icon(Icons.Rounded.Cast, "Cast") }
-            IconButton(onClick = { app.navigate("together") }) { Icon(Icons.Rounded.Groups, "Listen together") }
-            IconButton(onClick = { app.menu(track, null, null) }) { Icon(Icons.Rounded.MoreVert, "Options") }
-        }
-
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            val duration = motionMillis(250)
-            AnimatedContent(
-                panel,
-                transitionSpec = { fadeIn(tween(duration)) togetherWith fadeOut(tween(duration)) },
-                label = "panel",
-            ) { current ->
-                when (current) {
-                    Panel.ART -> ArtworkStage(state, track, immersive)
-                    Panel.LYRICS -> LyricsPanel(track)
-                    Panel.QUEUE -> QueuePanel(state)
-                }
-            }
-        }
-
         val compact = settings.playerStyle == PlayerStyle.COMPACT
         val horizontal = if (compact) 32.dp else 24.dp
-        Row(Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = horizontal), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start) {
-                Text(track.title, Modifier.basicMarquee(), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
-                Text(
-                    track.artist, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(enabled = track.artistId != null) { app.navigate("artist/${track.artistId}") },
-                )
-            }
-            IconButton(onClick = { app.library.toggleLike(track) }) {
-                val on = track.id in liked
-                Icon(
-                    if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Like", Modifier.size(28.dp),
-                    tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                )
+        // Blocks are drawn in the order the user arranged them.
+        val order = remember(settings.playerOrder) {
+            settings.playerOrder.distinct().toMutableList().apply {
+                if (PlayerBlock.ART !in this) add(minOf(1, size), PlayerBlock.ART)
+                if (PlayerBlock.CONTROLS !in this) add(PlayerBlock.CONTROLS)
             }
         }
-        Column(Modifier.widthIn(max = 560.dp).padding(horizontal = horizontal)) {
-            if (settings.visualizer && settled && panel == Panel.ART) DancingBars(state.isPlaying)
-            SeekBar(state, settled)
-            Transport(state)
-            ActionRow(track, panel) { panel = if (panel == it) Panel.ART else it }
+        order.forEach { block ->
+            when (block) {
+                PlayerBlock.HEADER -> {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { if (panel != Panel.ART) panel = Panel.ART else app.collapsePlayer() }) {
+                        Icon(Icons.Rounded.KeyboardArrowDown, "Close", Modifier.size(32.dp))
+                    }
+                    Column(Modifier.weight(1f).padding(start = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            when (panel) {
+                                Panel.ART -> "Now playing"
+                                Panel.LYRICS -> "Lyrics"
+                                Panel.QUEUE -> "Queue"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        if (track.album != null) {
+                            Text(
+                                track.album, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    var casting by remember { mutableStateOf(false) }
+                    if (casting) CastSheet { casting = false }
+                    IconButton(onClick = { casting = true }) { Icon(Icons.Rounded.Cast, "Cast") }
+                    IconButton(onClick = { app.navigate("together") }) { Icon(Icons.Rounded.Groups, "Listen together") }
+                    IconButton(onClick = { app.menu(track, null, null) }) { Icon(Icons.Rounded.MoreVert, "Options") }
+                }
+                }
+                PlayerBlock.ART -> {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    val duration = motionMillis(250)
+                    AnimatedContent(
+                        panel,
+                        transitionSpec = { fadeIn(tween(duration)) togetherWith fadeOut(tween(duration)) },
+                        label = "panel",
+                    ) { current ->
+                        when (current) {
+                            Panel.ART -> ArtworkStage(state, track, immersive)
+                            Panel.LYRICS -> LyricsPanel(track)
+                            Panel.QUEUE -> QueuePanel(state)
+                        }
+                    }
+                }
+                }
+                PlayerBlock.TITLE -> {
+                Row(Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = horizontal), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start) {
+                        Text(track.title, Modifier.basicMarquee(), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+                        Text(
+                            track.artist, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clickable(enabled = track.artistId != null) { app.navigate("artist/${track.artistId}") },
+                        )
+                    }
+                    IconButton(onClick = { app.library.toggleLike(track) }) {
+                        val on = track.id in liked
+                        Icon(
+                            if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Like", Modifier.size(28.dp),
+                            tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                }
+                PlayerBlock.PROGRESS -> Column(Modifier.widthIn(max = 560.dp).padding(horizontal = horizontal)) {
+                    if (settings.visualizer && settled && panel == Panel.ART) DancingBars(state.isPlaying)
+                    SeekBar(state, settled)
+                }
+                PlayerBlock.CONTROLS -> Column(Modifier.widthIn(max = 560.dp).padding(horizontal = horizontal)) { Transport(state) }
+                PlayerBlock.ACTIONS -> Column(Modifier.widthIn(max = 560.dp).padding(horizontal = horizontal)) {
+                    ActionRow(track, panel) { panel = if (panel == it) Panel.ART else it }
+                }
+            }
+        }
             if (settings.showUpNext && panel == Panel.ART) {
                 val next = state.queue.getOrNull(state.index + 1)
                 Text(
@@ -451,7 +474,6 @@ private fun FullPlayer(state: PlayerState, track: Track, settled: Boolean) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
     }
 }
 

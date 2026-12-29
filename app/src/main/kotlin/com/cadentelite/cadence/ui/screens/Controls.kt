@@ -123,27 +123,3 @@ fun SliderRow(
         )
     }
 }
-
-/** Lets the user show, hide and reorder a list of things. */
-@Composable
-fun <T> OrderEditor(all: List<T>, selected: List<T>, label: (T) -> String, minimum: Int = 0, onChange: (List<T>) -> Unit) {
-    val ordered = selected + all.filter { it !in selected }
-    ordered.forEach { item ->
-        val index = selected.indexOf(item)
-        val on = index >= 0
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label(item), Modifier.weight(1f))
-            IconButton(
-                enabled = index > 0,
-                onClick = { onChange(selected.toMutableList().apply { add(index - 1, removeAt(index)) }) },
-            ) { Icon(Icons.Rounded.KeyboardArrowUp, "Move up") }
-            IconButton(
-                enabled = on && index < selected.lastIndex,
-                onClick = { onChange(selected.toMutableList().apply { add(index + 1, removeAt(index)) }) },
-            ) { Icon(Icons.Rounded.KeyboardArrowDown, "Move down") }
-            Switch(on, { checked ->
-                if (checked) onChange(selected + item) else if (selected.size > minimum) onChange(selected - item)
-            })
-        }
-    }
-}

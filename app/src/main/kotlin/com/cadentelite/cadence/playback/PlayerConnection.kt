@@ -157,9 +157,16 @@ class PlayerConnection(private val context: Context, private val graph: Graph) {
 
     /** Stops everything and empties the queue, which also removes the notification. */
     fun dismiss() = withController {
-        it.pause()
-        it.stop()
-        it.clearMediaItems()
+        it.sendCustomCommand(androidx.media3.session.SessionCommand(CMD_DISMISS, android.os.Bundle.EMPTY), android.os.Bundle.EMPTY)
+    }
+
+    private var nudged = 1f
+
+    /** Tiny speed change used to stay in step with a listening room. */
+    fun nudge(factor: Float) {
+        if (factor == nudged) return
+        nudged = factor
+        withController { it.setPlaybackSpeed(graph.settings.value.speed * factor) }
     }
 
     fun next() = withController { it.seekToNext() }

@@ -64,7 +64,7 @@ fun Onboarding(graph: Graph) {
             ) { current ->
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(132.dp).clip(MaterialTheme.shapes.extraLarge).background(Color(0xFF1A1533)), contentAlignment = Alignment.Center) {
-                        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(166.dp))
+                        Image(painterResource(R.drawable.ic_brand), null, Modifier.size(128.dp))
                     }
                     Spacer(Modifier.height(28.dp))
                     val (title, body) = when (current) {

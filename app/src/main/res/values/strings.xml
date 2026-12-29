@@ -6,4 +6,14 @@
     <string name="shortcut_search">Search</string>
     <string name="shortcut_liked">Liked songs</string>
     <string name="shortcut_recognize">Identify song</string>
+    <string name="widget_name_nowplaying">Now playing</string>
+    <string name="widget_name_poster">Big type poster</string>
+    <string name="widget_name_artcard">Artwork card</string>
+    <string name="widget_name_orb">Play orb</string>
+    <string name="widget_name_bar">Control bar</string>
+    <string name="widget_name_upnext">Up next</string>
+    <string name="widget_name_ring">Progress ring</string>
+    <string name="widget_name_clock">Clock and music</string>
+    <string name="widget_name_shortcuts">Shortcuts</string>
+    <string name="widget_name_vinyl">Vinyl</string>
 </resources>

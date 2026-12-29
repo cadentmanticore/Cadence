@@ -16,7 +16,6 @@ import kotlinx.serialization.json.Json
 
 @Serializable enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark"), BLACK("Pure black") }
 @Serializable enum class AccentSource(val label: String) { ARTWORK("Artwork"), WALLPAPER("Wallpaper"), CUSTOM("Custom") }
-@Serializable enum class FontStyleOption(val label: String) { DEFAULT("Modern"), SERIF("Serif"), MONO("Mono"), CONDENSED("Condensed") }
 @Serializable enum class NavStyle(val label: String) { FLOATING("Floating pill"), DOCKED("Docked") }
 @Serializable enum class PlayerStyle(val label: String) { CLASSIC("Classic"), IMMERSIVE("Immersive"), COMPACT("Minimal") }
 @Serializable enum class PlayerBackground(val label: String) { GRADIENT("Gradient"), BLUR("Blurred art"), AURORA("Aurora"), SOLID("Solid") }
@@ -31,15 +30,14 @@ import kotlinx.serialization.json.Json
 
 @Serializable enum class AppBackground(val label: String) {
     OFF("Off"), SOLID("Solid color"), SKY("Live weather"), ARTWORK("Current artwork"), VIDEO("Song video"), CUSTOM("My image, GIF or video"),
-    MOONLIT("Moonlit hill"), BLOSSOM("Blossom train"), CAT("Sleepy cat"), RAIN_ROOM("Rainy window"), MEADOW("Summer meadow")
+    MESH("Artwork colour flow"), DAYLIGHT("Time-of-day light"), PULSE("Playback pulse")
 }
 @Serializable enum class Effect(val label: String) { NONE("None"), SNOW("Snow"), RAIN("Rain"), PETALS("Petals"), FIREFLIES("Fireflies"), STARS("Twinkles"), BUBBLES("Bubbles") }
 @Serializable enum class Transition(val label: String) { SLIDE("Slide"), FADE("Fade"), ZOOM("Zoom"), RISE("Rise"), NONE("None") }
-@Serializable enum class WordStyle(val label: String) { FILL("Karaoke fill"), GLOW("Glow"), BOUNCE("Bounce"), COLOR("Color step"), LINE("Line only") }
 @Serializable enum class LyricsSource(val label: String) {
     BETTERLYRICS("BetterLyrics"), LIMUSIC("Limusic"), LRCRED("lrc.red"), LRCLIB("LRCLIB"), LYRICSPLUS("LyricsPlus"),
     BINIMUM("Binimum"), APPLE("Apple Music (Paxsenix)"), UNISON("Unison"), SIMPMUSIC("SimpMusic"), KUGOU("KuGou"),
-    NETEASE("NetEase"), YOUTUBE("YouTube Music"), LYRICSOVH("Lyrics.ovh")
+    NETEASE("NetEase"), QQMUSIC("QQ Music"), YOUTUBE("YouTube Music"), LYRICSOVH("Lyrics.ovh")
 }
 @Serializable enum class MusicSource(val label: String) {
     YOUTUBE("YouTube Music"), JIOSAAVN("JioSaavn 320"), SOUNDCLOUD("SoundCloud"), BANDCAMP("Bandcamp"),
@@ -55,6 +53,36 @@ import kotlinx.serialization.json.Json
     QWEN("Qwen", "https://openrouter.ai/api/v1/chat/completions", "qwen/qwen-2.5-72b-instruct"),
     CUSTOM("Custom", "", "")
 }
+
+@Serializable enum class AppFont(val label: String) { JAKARTA("Jakarta"), FIGTREE("Figtree"), MANROPE("Manrope"), OUTFIT("Outfit"), NUNITO("Nunito Round"), SYSTEM("Phone font"), SERIF("Serif"), MONO("Mono") }
+@Serializable enum class MotionStyle(val label: String, val damping: Float, val stiffness: Float) {
+    SPRINGY("Springy", 0.6f, 380f), SMOOTH("Smooth", 0.9f, 300f), SNAPPY("Snappy", 0.85f, 900f), BOUNCY("Jelly", 0.45f, 320f), GENTLE("Gentle", 1f, 140f)
+}
+@Serializable enum class NavIndicator(val label: String) { PILL("Sliding pill"), BLOB("Liquid blob"), LINE("Top line"), DOT("Dot"), NONE("Colour only") }
+@Serializable enum class SurfaceStyle(val label: String) { SOLID("Solid"), FROSTED("Frosted"), CLEAR("Clear glass"), LIQUID("Liquid 3D") }
+@Serializable enum class SwipeDownAction(val label: String) { CLOSE("Stop and clear notification"), EXIT("Stop and exit Cadence"), OFF("Nothing") }
+@Serializable enum class LyricsAnim(val label: String) { APPLE("Cupertino rise"), FLOW("Flowing fill"), GLOW("Neon glow"), BOUNCE("Bounce"), SLIDE("Slide in"), ZOOM("Spotlight zoom"), WAVE("Wave"), FADE("Soft fade"), CLASSIC("No motion") }
+@Serializable enum class LyricsColor(val label: String) { ACCENT("Accent"), WHITE("Pure"), GRADIENT("Gradient") }
+@Serializable enum class NerdField(val label: String) { CODEC("Codec"), BITRATE("Bitrate"), SAMPLE_RATE("Sample rate"), CHANNELS("Channels"), BUFFER("Buffer"), SOURCE("Source"), GAIN("Applied gain"), SESSION("Audio session"), DEVICE("Output device") }
+@Serializable enum class PlayerBlock(val label: String) { HEADER("Top bar"), ART("Artwork"), TITLE("Title and like"), PROGRESS("Progress"), CONTROLS("Transport controls"), ACTIONS("Action row") }
+@Serializable enum class AutoTab(val label: String) { HOME("Home"), LIKED("Liked"), LIBRARY("Library"), DISCOVER("Discover") }
+@Serializable enum class WidgetTheme(val label: String) { ARTWORK("From artwork"), DARK("Dark"), LIGHT("Light"), ACCENT("Accent"), GLASS("Glass"), BLACK("Black") }
+@Serializable enum class AodKind(val label: String) { CLOCK("Clock"), DATE("Date"), ART("Artwork"), TITLE("Song title"), ARTIST("Artist"), LYRIC("Live lyric"), PROGRESS("Progress"), CONTROLS("Controls"), BATTERY("Battery"), BARS("Music bars"), NEXT("Up next"), TEXT("Your text") }
+@Serializable enum class AodClock(val label: String) { BOLD("Bold"), THIN("Thin"), STACKED("Stacked"), ANALOG("Analog"), WORDS("In words"), OUTLINE("Outline") }
+@Serializable enum class AodColor(val label: String) { WHITE("White"), ACCENT("Accent"), AMBER("Night amber"), RED("Night red"), GREEN("Phosphor"), GRADIENT("Gradient") }
+@Serializable enum class AodBackdrop(val label: String) { BLACK("True black"), ART("Faded artwork"), GLOW("Accent glow") }
+@Serializable enum class AodTap(val label: String) { PLAY("Play / pause"), NEXT("Next song"), LIKE("Like song"), DIM("Dim / wake"), EXIT("Close AOD"), NONE("Nothing") }
+
+/** One movable item on the always-on screen. x and y are the centre, as fractions of the screen. */
+@Serializable data class AodItem(val kind: AodKind, val x: Float = 0.5f, val y: Float = 0.5f, val scale: Float = 1f, val visible: Boolean = true)
+
+val defaultAodItems = listOf(
+    AodItem(AodKind.CLOCK, 0.5f, 0.17f), AodItem(AodKind.DATE, 0.5f, 0.27f), AodItem(AodKind.ART, 0.5f, 0.47f),
+    AodItem(AodKind.TITLE, 0.5f, 0.65f), AodItem(AodKind.ARTIST, 0.5f, 0.70f), AodItem(AodKind.PROGRESS, 0.5f, 0.76f),
+    AodItem(AodKind.BATTERY, 0.5f, 0.93f), AodItem(AodKind.LYRIC, 0.5f, 0.82f, visible = false),
+    AodItem(AodKind.CONTROLS, 0.5f, 0.85f, visible = false), AodItem(AodKind.BARS, 0.5f, 0.59f, visible = false),
+    AodItem(AodKind.NEXT, 0.5f, 0.88f, visible = false), AodItem(AodKind.TEXT, 0.5f, 0.07f, visible = false),
+)
 
 /** A theme built in the theme studio. Colors are ARGB. */
 @Serializable
@@ -80,7 +108,8 @@ data class Settings(
     val accentHue: Float = 262f,
     val accentSaturation: Float = 0.65f,
     val cornerRadius: Float = 20f,
-    val fontStyle: FontStyleOption = FontStyleOption.DEFAULT,
+    val appFont: AppFont = AppFont.JAKARTA,
+    val textWeight: Int = 0,
     val fontScale: Float = 1f,
     val density: Float = 1f,
     val animationSpeed: Float = 1f,
@@ -206,7 +235,6 @@ data class Settings(
     val notificationSecond: NotificationButton = NotificationButton.LIKE,
     // Lyrics providers and word sync
     val lyricsSources: List<LyricsSource> = LyricsSource.entries,
-    val wordStyle: WordStyle = WordStyle.FILL,
     val wordByWord: Boolean = true,
     val romanize: Boolean = false,
     val translate: Boolean = false,
@@ -241,7 +269,83 @@ data class Settings(
     // Updates
     val updateAutoCheck: Boolean = true,
     val updatePrerelease: Boolean = false,
-    val updateRepo: String = "cadentmanticore/cadence-android",
+    val updateRepo: String = "cadentmanticore/Cadence",
+    // Feel
+    val motionStyle: MotionStyle = MotionStyle.SPRINGY,
+    val navIndicator: NavIndicator = NavIndicator.PILL,
+    val surfaceStyle: SurfaceStyle = SurfaceStyle.LIQUID,
+    val glassOpacity: Float = 0.82f,
+    val glassShine: Float = 0.6f,
+    val glassTint: Float = 0.25f,
+    val glassTilt: Boolean = true,
+    val glassFlow: Float = 0.4f,
+    val swipeDown: SwipeDownAction = SwipeDownAction.CLOSE,
+    // Lyrics motion and type
+    val lyricsAnim: LyricsAnim = LyricsAnim.APPLE,
+    val lyricsColor: LyricsColor = LyricsColor.ACCENT,
+    val lyricsWeight: Int = 800,
+    val lyricsSpacing: Float = 1.22f,
+    val lyricsGap: Float = 10f,
+    val lyricsDim: Float = 0.32f,
+    val lyricsBlurAmount: Float = 1.2f,
+    val lyricsActiveScale: Float = 1.06f,
+    val lyricsAnchor: Float = 0.3f,
+    val lyricsScrollSpeed: Float = 1f,
+    val lyricsGlow: Float = 0.6f,
+    val lyricsLeadMs: Int = 150,
+    // Sound
+    val stableVolume: Boolean = false,
+    val stableStrength: Float = 0.5f,
+    val hissReduction: Float = 0f,
+    val clarity: Float = 0f,
+    val bassEnhance: Float = 0f,
+    val stereoWidth: Float = 1f,
+    val spatialDepth: Float = 0.7f,
+    val spatialRoom: Float = 0.2f,
+    val nerdStats: Boolean = false,
+    val nerdFields: List<NerdField> = listOf(NerdField.CODEC, NerdField.BITRATE, NerdField.SAMPLE_RATE, NerdField.BUFFER),
+    val nerdOpacity: Float = 0.8f,
+    val nerdTop: Boolean = true,
+    // Player layout
+    val playerOrder: List<PlayerBlock> = PlayerBlock.entries,
+    // Android Auto
+    val autoTabs: List<AutoTab> = AutoTab.entries,
+    val autoGridSongs: Boolean = false,
+    val autoGridFolders: Boolean = true,
+    val autoShuffleRow: Boolean = true,
+    val autoHomeCount: Int = 12,
+    val autoPlayOnConnect: Boolean = false,
+    val autoSearchOnline: Boolean = true,
+    val autoOnlineShelves: Boolean = true,
+    val autoRadioButton: Boolean = true,
+    val autoSeekButtons: Boolean = false,
+    // Widgets
+    val widgetTheme: WidgetTheme = WidgetTheme.ARTWORK,
+    val widgetOpacity: Float = 0.96f,
+    val widgetCorner: Float = 28f,
+    val widgetFont: AppFont = AppFont.OUTFIT,
+    val widgetTextScale: Float = 1f,
+    // Always-on screen
+    val aodItems: List<AodItem> = defaultAodItems,
+    val aodClock: AodClock = AodClock.BOLD,
+    val aodColor: AodColor = AodColor.WHITE,
+    val aodBackdrop: AodBackdrop = AodBackdrop.BLACK,
+    val aodBrightness: Float = 0.75f,
+    val aodScreenBrightness: Float = 0.2f,
+    val aodShift: Float = 16f,
+    val aod24h: Boolean = false,
+    val aodSeconds: Boolean = false,
+    val aodText: String = "Stay in the music",
+    val aodTap: AodTap = AodTap.PLAY,
+    val aodDoubleTap: AodTap = AodTap.EXIT,
+    val aodLongPress: AodTap = AodTap.LIKE,
+    val aodSwipe: Boolean = true,
+    val aodDimAfter: Int = 0,
+    val aodExitOnPause: Int = 0,
+    val aodLandscapeLock: Boolean = false,
+    // Resonance
+    val resonanceDirectory: String = "",
+    val guestId: String = "",
 )
 
 private val Context.store by preferencesDataStore("cadence_settings")
@@ -262,7 +366,7 @@ class SettingsStore(private val context: Context, private val scope: CoroutineSc
 
     /** Settings written by older releases gain the lyrics providers added since. */
     private fun migrate(s: Settings): Settings =
-        if (s.schema >= 500) s else s.copy(schema = 500, lyricsSources = (s.lyricsSources + LyricsSource.entries).distinct())
+        if (s.schema >= 600) s else s.copy(schema = 600, lyricsSources = (s.lyricsSources + LyricsSource.entries).distinct())
 
     fun encode(s: Settings): String = json.encodeToString(Settings.serializer(), s)
 

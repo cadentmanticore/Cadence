@@ -96,6 +96,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import dev.chrisbanes.haze.hazeSource
 import com.cadentelite.cadence.Graph
 import com.cadentelite.cadence.data.SongEntity
 import com.cadentelite.cadence.model.Track
@@ -214,7 +215,8 @@ fun AppRoot(graph: Graph) {
     }
     LaunchedEffect(Unit) { graph.player.connect() }
 
-    CompositionLocalProvider(LocalApp provides app) {
+    val haze = remember { dev.chrisbanes.haze.HazeState() }
+    CompositionLocalProvider(LocalApp provides app, LocalHaze provides haze) {
         val tabs = settings.tabs.ifEmpty { listOf(Tab.HOME) }
         val start = remember { route(if (settings.startTab in tabs) settings.startTab else tabs.first()) }
         val entry by nav.currentBackStackEntryAsState()
@@ -238,7 +240,7 @@ fun AppRoot(graph: Graph) {
             val fullHeight = maxHeight
             val solid = MaterialTheme.colorScheme.background
             CompositionLocalProvider(LocalBottomSpace provides bottomSpace) {
-              Box(Modifier.fillMaxSize().background(solid)) {
+              Box(Modifier.fillMaxSize().hazeSource(haze).background(solid)) {
                 AppBackdrop()
                 val duration = motionMillis(280)
                 NavHost(
@@ -294,8 +296,10 @@ fun AppRoot(graph: Graph) {
                     composable("about") { AboutScreen() }
                     composable("login") { LoginScreen() }
                     composable("ambient") { AmbientScreen() }
+                    composable("aodedit") { com.cadentelite.cadence.ui.screens.AodEditScreen() }
+                    composable("playerlayout") { com.cadentelite.cadence.ui.screens.PlayerLayoutScreen() }
                     composable("recognize") { RecognizeScreen() }
-                    composable("together") { com.cadentelite.cadence.ui.screens.TogetherScreen() }
+                    composable("together") { com.cadentelite.cadence.ui.screens.ResonanceScreen() }
                     composable("studio") { com.cadentelite.cadence.ui.screens.ThemeStudio() }
                 }
               }
@@ -332,76 +336,16 @@ fun AppRoot(graph: Graph) {
                 }
             }
         }
+        if (settings.nerdStats && hasTrack && !fullscreen) {
+            val open by remember { androidx.compose.runtime.derivedStateOf { expansion.value > 0.9f } }
+            if (open) Box(Modifier.fillMaxSize(), contentAlignment = if (settings.nerdTop) Alignment.TopStart else Alignment.BottomStart) {
+                NerdOverlay(Modifier.padding(start = 8.dp, top = 96.dp, bottom = 96.dp))
+            }
+        }
         Particles(settings.effect, settings.effectAmount)
         BackHandler(enabled = expansion.targetValue > 0.5f && hasTrack) { app.collapsePlayer() }
         SongMenu()
         PlaylistPicker()
-    }
-}
-
-@Composable
-private fun NavBar(
-    tabs: List<Tab>,
-    current: String?,
-    height: Dp,
-    navInset: Dp,
-    modifier: Modifier,
-    onSelect: (Tab) -> Unit,
-) {
-    val settings = LocalSettings.current
-    val floating = settings.navStyle == NavStyle.FLOATING
-    val haptic = rememberHaptic()
-    val corner = settings.navCorner.dp
-    val shape = if (floating) androidx.compose.foundation.shape.RoundedCornerShape(corner)
-    else androidx.compose.foundation.shape.RoundedCornerShape(topStart = corner, topEnd = corner)
-    Surface(
-        modifier = modifier.padding(
-            start = if (floating) settings.navSideMargin.dp else 0.dp,
-            end = if (floating) settings.navSideMargin.dp else 0.dp,
-            bottom = if (floating) navInset + 8.dp else 0.dp,
-        ),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
-        shape = shape,
-        shadowElevation = if (floating) 6.dp else 0.dp,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = if (floating) 0.dp else navInset).height(height),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEach { tab ->
-                val selected = current == route(tab)
-                Column(
-                    // No ripple here: the selected pill is the only highlight, so nothing flashes twice.
-                    Modifier.weight(1f).clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        haptic()
-                        onSelect(tab)
-                    }.padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        Modifier
-                            .clip(CircleShape)
-                            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-                            .padding(horizontal = 18.dp, vertical = 4.dp),
-                    ) {
-                        Icon(
-                            tabIcon(tab), tab.label,
-                            tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (settings.navLabels) {
-                        Text(
-                            tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1,
-                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

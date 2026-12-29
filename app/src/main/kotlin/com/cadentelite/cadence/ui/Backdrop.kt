@@ -27,9 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest
-import com.cadentelite.cadence.R
 import com.cadentelite.cadence.settings.AppBackground
-import com.cadentelite.cadence.settings.Effect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -117,8 +115,6 @@ fun AppBackdrop() {
     val fill = Modifier.fillMaxSize()
     val blur = settings.backgroundBlur
     Box(fill) {
-        @Composable
-        fun picture(id: Int) = SmoothBlurImage(id, blur, fill)
         when (kind) {
             AppBackground.OFF -> Unit
             AppBackground.SOLID -> Box(fill.background(Color(settings.solidColor)))
@@ -132,19 +128,9 @@ fun AppBackdrop() {
                 if (settings.backgroundIsVideo) LoopingVideo(settings.backgroundUri, settings.backgroundMotion, blur)
                 else SmoothBlurImage(Uri.parse(settings.backgroundUri), blur, fill)
             }
-            AppBackground.MOONLIT -> picture(R.drawable.scene_moonlit)
-            AppBackground.BLOSSOM -> picture(R.drawable.scene_blossom)
-            AppBackground.CAT -> picture(R.drawable.scene_cat)
-            AppBackground.RAIN_ROOM -> picture(R.drawable.scene_rain_room)
-            AppBackground.MEADOW -> picture(R.drawable.scene_meadow)
-        }
-        if (settings.backgroundMotion && blur < 1f) {
-            when (kind) {
-                AppBackground.BLOSSOM -> Particles(Effect.PETALS, 0.3f)
-                AppBackground.RAIN_ROOM -> Particles(Effect.RAIN, 0.15f)
-                AppBackground.MOONLIT -> Particles(Effect.FIREFLIES, 0.3f)
-                else -> Unit
-            }
+            AppBackground.MESH -> ColourFlow(settings.backgroundMotion)
+            AppBackground.DAYLIGHT -> Daylight()
+            AppBackground.PULSE -> Pulse(state.isPlaying && settings.backgroundMotion)
         }
     }
     // A solid color is shown exactly as picked.
@@ -189,6 +175,61 @@ private fun LiveSky() {
             // Two quick flashes every few seconds during a storm.
             val beat = t % 7f
             if (weather.thunder && settings.backgroundMotion && (beat < 0.08f || beat in 0.2f..0.26f)) drawRect(Color.White.copy(alpha = 0.35f))
+        }
+    }
+}
+
+/** Slow pools of the current theme colours, which already follow the cover art. */
+@Composable
+private fun ColourFlow(moving: Boolean) {
+    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+    val time = rememberSceneTime(moving)
+    Canvas(Modifier.fillMaxSize().background(scheme.background)) {
+        val t = time.value * 0.11f
+        listOf(scheme.primary, scheme.tertiary, scheme.secondary, scheme.primaryContainer).forEachIndexed { i, color ->
+            val center = androidx.compose.ui.geometry.Offset(
+                size.width * (0.5f + 0.48f * kotlin.math.sin(t * (1f + i * 0.23f) + i * 1.9f)),
+                size.height * (0.14f + i * 0.24f + 0.09f * kotlin.math.cos(t * (0.8f + i * 0.17f) + i)),
+            )
+            val radius = size.width * 0.95f
+            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(color.copy(alpha = 0.55f), Color.Transparent), center, radius), radius, center)
+        }
+    }
+}
+
+/** Cool in the morning, clear at noon, warm at dusk and nearly dark at night, to rest the eyes. */
+@Composable
+private fun Daylight() {
+    var hour by remember { mutableFloatStateOf(currentHour()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            hour = currentHour()
+        }
+    }
+    val colors = when {
+        hour < 5f || hour >= 22f -> listOf(Color(0xFF05060F), Color(0xFF0D1024))
+        hour < 9f -> listOf(Color(0xFF37507A), Color(0xFFE59A6B))
+        hour < 17f -> listOf(Color(0xFF2E6FB7), Color(0xFF8FC7E8))
+        hour < 20f -> listOf(Color(0xFF3B2A63), Color(0xFFE0704F))
+        else -> listOf(Color(0xFF141238), Color(0xFF4A2F57))
+    }
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(colors)))
+}
+
+/** Rings that travel outwards while music plays and rest when it stops. */
+@Composable
+private fun Pulse(playing: Boolean) {
+    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+    val time = rememberSceneTime(playing)
+    Canvas(Modifier.fillMaxSize().background(scheme.background)) {
+        val center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * 0.42f)
+        repeat(5) { i ->
+            val p = (time.value * 0.16f + i / 5f) % 1f
+            drawCircle(
+                scheme.primary.copy(alpha = (1f - p) * 0.35f), size.width * (0.12f + p), center,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 22f * (1f - p) + 2f),
+            )
         }
     }
 }

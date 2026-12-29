@@ -53,7 +53,6 @@ import com.cadentelite.cadence.data.SongEntity
 import com.cadentelite.cadence.settings.AccentSource
 import com.cadentelite.cadence.settings.ArtShape
 import com.cadentelite.cadence.settings.ButtonStyle
-import com.cadentelite.cadence.settings.FontStyleOption
 import com.cadentelite.cadence.settings.HomeSection
 import com.cadentelite.cadence.settings.LyricsAlign
 import com.cadentelite.cadence.settings.NavStyle
@@ -85,6 +84,9 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Sync
@@ -101,15 +103,16 @@ private val pageIcons: Map<String, ImageVector> = mapOf(
     "appearance" to Icons.Rounded.Palette, "background" to Icons.Rounded.Wallpaper,
     "motion" to Icons.Rounded.Animation, "icons" to Icons.Rounded.Apps, "layout" to Icons.Rounded.Dashboard,
     "player" to Icons.Rounded.PlayCircle, "gestures" to Icons.Rounded.Swipe, "lyrics" to Icons.Rounded.Lyrics,
-    "playback" to Icons.Rounded.Tune, "audio" to Icons.Rounded.GraphicEq, "sources" to Icons.Rounded.Public,
+    "playback" to Icons.Rounded.Tune, "audio" to Icons.Rounded.GraphicEq,
+    "auto" to Icons.Rounded.DirectionsCar, "widgets" to Icons.Rounded.Widgets, "aod" to Icons.Rounded.Bedtime, "sources" to Icons.Rounded.Public,
     "together" to Icons.Rounded.Groups, "integrations" to Icons.Rounded.Sync, "storage" to Icons.Rounded.Storage,
     "privacy" to Icons.Rounded.Lock, "backup" to Icons.Rounded.Backup, "account" to Icons.Rounded.Person,
     "updates" to Icons.Rounded.SystemUpdate,
 )
 
 private val rootGroups = listOf(
-    "Make it yours" to listOf("appearance", "background", "motion", "icons", "layout"),
-    "Player" to listOf("player", "gestures", "lyrics", "playback"),
+    "Make it yours" to listOf("appearance", "background", "motion", "icons", "layout", "widgets", "aod"),
+    "Player" to listOf("player", "gestures", "lyrics", "playback", "auto"),
     "Sound and music" to listOf("audio", "sources", "together", "integrations"),
     "Your data" to listOf("account", "storage", "privacy", "backup", "updates"),
 )

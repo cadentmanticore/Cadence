@@ -19,3 +19,17 @@
 
 # Protocol buffers used by NewPipeExtractor
 -keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+
+# Obfuscation: flatten packages, hide source names, drop debug logging.
+-repackageclasses ''
+-allowaccessmodification
+-overloadaggressively
+-renamesourcefileattribute x
+-keepattributes SourceFile,LineNumberTable
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
+# Widgets and services are named in the manifest; enums are stored in settings by name.
+-keepclassmembers enum com.cadentelite.cadence.** { *; }

@@ -47,7 +47,9 @@ import com.cadentelite.cadence.model.PlaylistItem
 import com.cadentelite.cadence.model.AlbumItem
 import com.cadentelite.cadence.model.ArtistItem
 import com.cadentelite.cadence.model.Track
-import com.cadentelite.cadence.widget.NowPlayingWidget
+import com.cadentelite.cadence.widget.WidgetState
+import com.cadentelite.cadence.widget.Widgets
+import com.cadentelite.cadence.settings.AutoTab
 import com.cadentelite.cadence.yt.SearchFilter
 import com.cadentelite.cadence.yt.SkipSegment
 import com.google.common.collect.ImmutableList
@@ -73,6 +75,10 @@ private const val CMD_LIKE = "cadence.like"
 private const val CMD_SHUFFLE = "cadence.shuffle"
 private const val CMD_REPEAT = "cadence.repeat"
 private const val CMD_RADIO = "cadence.radio"
+const val CMD_DISMISS = "cadence.dismiss"
+private const val CMD_BACK = "cadence.back"
+private const val CMD_FORWARD = "cadence.forward"
+private val carPackages = setOf("com.google.android.projection.gearhead", "com.google.android.apps.automotive.templates.host", "com.android.car.media")
 
 private const val HOME = "home"
 private const val LIBRARY = "library"
@@ -143,6 +149,7 @@ class PlaybackService : MediaLibraryService() {
     private var tail: ExoPlayer? = null
     private var tailFor: String? = null
     private var fading = false
+    private var carLayout: List<Any>? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -189,9 +196,19 @@ class PlaybackService : MediaLibraryService() {
                 }
                 updateButtons()
                 updateGain()
+                val layout = listOf<Any>(it.autoTabs, it.autoGridSongs, it.autoGridFolders, it.autoShuffleRow, it.autoHomeCount, it.autoOnlineShelves)
+                if (carLayout != null && carLayout != layout) {
+                    listOf(ROOT, HOME, LIBRARY, PLAYLISTS, DISCOVER).forEach { id -> session.notifyChildrenChanged(id, Int.MAX_VALUE, null) }
+                }
+                carLayout = layout
             }
         }
-        scope.launch { graph.library.likedIds.collectLatest { updateButtons() } }
+        scope.launch {
+            graph.library.likedIds.collectLatest {
+                updateButtons()
+                updateWidget()
+            }
+        }
         scope.launch { ticker() }
         restoreQueue()
     }
@@ -216,6 +233,20 @@ class PlaybackService : MediaLibraryService() {
         player.release()
         scope.cancel()
         super.onDestroy()
+    }
+
+    /** Swiping the mini player away: stop, forget the queue and take the notification with it. */
+    private fun closePlayback() {
+        endFade()
+        SleepTimer.cancel()
+        player.pause()
+        player.stop()
+        player.clearMediaItems()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        getSystemService(android.app.NotificationManager::class.java)
+            .cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+        updateWidget()
+        stopSelf()
     }
 
     // ---- Player events ----
@@ -301,6 +332,7 @@ class PlaybackService : MediaLibraryService() {
                     sleepGain = left / 10_000f
                 }
             }
+            if (settings.nerdStats) publishStats()
             var fadeGain = 1f
             if (player.isPlaying) {
                 listenedMs += if (fading) 50 else 250
@@ -312,6 +344,7 @@ class PlaybackService : MediaLibraryService() {
                     fadeGain = minOf(1f, (position + 200) / fade, (duration - position) / fade).coerceIn(0f, 1f)
                 }
                 crossfade(settings, position, duration)
+                if (sinceSave % 40 == 0) Widgets.tick(this, position, duration.coerceAtLeast(0))
                 if (++sinceSave >= 40) {
                     sinceSave = 0
                     saveQueue()
@@ -328,6 +361,26 @@ class PlaybackService : MediaLibraryService() {
             }
             player.volume = (normalizeGain * fadeGain * sleepGain).coerceIn(0f, 1f)
         }
+    }
+
+    private fun publishStats() {
+        val format = player.audioFormat
+        val track = player.currentMediaItem?.toTrack()
+        NerdStats.state.value = NerdInfo(
+            codec = format?.sampleMimeType?.substringAfter('/')?.replace("mp4a-latm", "AAC")?.uppercase() ?: "—",
+            bitrate = format?.let { maxOf(it.averageBitrate, it.peakBitrate, 0) } ?: 0,
+            sampleRate = format?.sampleRate?.coerceAtLeast(0) ?: 0,
+            channels = format?.channelCount?.coerceAtLeast(0) ?: 0,
+            bufferedMs = player.totalBufferedDuration,
+            source = when {
+                track == null -> "—"
+                track.isLocal -> "Phone"
+                ':' in track.id -> track.id.substringBefore(':')
+                else -> "youtube"
+            },
+            gainDb = 20f * kotlin.math.log10(normalizeGain.coerceAtLeast(0.001f)),
+            session = player.audioSessionId,
+        )
     }
 
     private fun updateGain() {
@@ -494,6 +547,10 @@ class PlaybackService : MediaLibraryService() {
         // The first two sit in the notification's extra slots, so the user's choices lead.
         val order = (listOf(s.notificationFirst, s.notificationSecond) + NotificationButton.entries).distinct()
         val radio = button("Start radio", R.drawable.ic_radio, CMD_RADIO)
+        val seek = if (!s.autoSeekButtons) emptyList() else listOf(
+            button("Back 10 seconds", R.drawable.ic_previous, CMD_BACK),
+            button("Forward 10 seconds", R.drawable.ic_next, CMD_FORWARD),
+        )
         return ImmutableList.copyOf(
             order.map {
                 when (it) {
@@ -511,7 +568,7 @@ class PlaybackService : MediaLibraryService() {
                         CMD_REPEAT,
                     )
                 }
-            } + radio,
+            } + (if (s.autoRadioButton) listOf(radio) else emptyList()) + seek,
         )
     }
 
@@ -521,7 +578,14 @@ class PlaybackService : MediaLibraryService() {
 
     private fun updateWidget() {
         val track = player.currentMediaItem?.toTrack()
-        NowPlayingWidget.publish(this, track, player.isPlaying)
+        val next = if (player.hasNextMediaItem()) player.getMediaItemAt(player.nextMediaItemIndex).toTrack() else null
+        Widgets.publish(
+            this,
+            WidgetState(
+                track, player.isPlaying, player.currentPosition.coerceAtLeast(0),
+                player.duration.coerceAtLeast(0), next, track?.id in graph.library.likedIds.value,
+            ),
+        )
     }
 
     // ---- Android Auto browse tree ----
@@ -536,7 +600,7 @@ class PlaybackService : MediaLibraryService() {
                         Bundle().apply {
                             group?.let { putString(STYLE_GROUP, it) }
                             putInt(STYLE_BROWSABLE, if (grid) STYLE_GRID else STYLE_LIST)
-                            putInt(STYLE_PLAYABLE, STYLE_LIST)
+                            putInt(STYLE_PLAYABLE, if (graph.settings.value.autoGridSongs) STYLE_GRID else STYLE_LIST)
                         },
                     )
                     .build(),
@@ -546,6 +610,7 @@ class PlaybackService : MediaLibraryService() {
     private fun icon(id: Int): Uri = Uri.parse("android.resource://$packageName/$id")
 
     private suspend fun shelves(): List<Shelf> {
+        if (!graph.settings.value.autoOnlineShelves) return emptyList()
         if (onlineShelves.isEmpty() || System.currentTimeMillis() - shelvesAt > 30 * 60_000) {
             runCatching { graph.music.home().shelves.filter { it.items.isNotEmpty() }.take(8) }.onSuccess {
                 onlineShelves = it
@@ -569,22 +634,27 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun children(parentId: String): List<MediaItem> {
         val dao = graph.library.dao
         return when {
-            parentId == ROOT -> listOf(
-                folder(HOME, "Home", art = icon(R.drawable.ic_play)),
-                folder(LIKED, "Liked", art = icon(R.drawable.ic_heart_filled)),
-                folder(LIBRARY, "Library", art = icon(R.drawable.ic_repeat)),
-                folder(DISCOVER, "Discover", art = icon(R.drawable.ic_shuffle), grid = true),
-            )
+            parentId == ROOT -> graph.settings.value.let { st ->
+                st.autoTabs.ifEmpty { listOf(AutoTab.HOME) }.map {
+                    when (it) {
+                        AutoTab.HOME -> folder(HOME, "Home", art = icon(R.drawable.ic_play))
+                        AutoTab.LIKED -> folder(LIKED, "Liked", art = icon(R.drawable.ic_heart_filled))
+                        AutoTab.LIBRARY -> folder(LIBRARY, "Library", art = icon(R.drawable.ic_repeat))
+                        AutoTab.DISCOVER -> folder(DISCOVER, "Discover", art = icon(R.drawable.ic_shuffle), grid = st.autoGridFolders)
+                    }
+                }
+            }
             parentId == HOME -> {
-                val recent = tracksFor(RECENT).take(12).map { card(SongItem(it), RECENT, "Jump back in")!! }
-                val top = tracksFor(MOST).take(12).map { card(SongItem(it), MOST, "Your heavy rotation")!! }
+                val count = graph.settings.value.autoHomeCount
+                val recent = tracksFor(RECENT).take(count).map { card(SongItem(it), RECENT, "Jump back in")!! }
+                val top = tracksFor(MOST).take(count).map { card(SongItem(it), MOST, "Your heavy rotation")!! }
                 (recent + top).ifEmpty { shelves().firstOrNull()?.items?.mapNotNull { card(it, "shelf:0") }.orEmpty() }
             }
             parentId == LIBRARY -> listOf(
                 folder(PLAYLISTS, "Playlists"), folder(RECENT, "Recently played"), folder(MOST, "Most played"),
                 folder(DOWNLOADS, "Offline"), folder(PHONE, "On phone"),
             )
-            parentId == PLAYLISTS -> dao.playlists().first().map { folder("pl:${it.id}", it.name) }
+            parentId == PLAYLISTS -> dao.playlists().first().map { folder("pl:${it.id}", it.name, grid = graph.settings.value.autoGridFolders) }
             parentId == DISCOVER -> shelves().mapIndexed { i, shelf ->
                 folder("shelf:$i", shelf.title, art = shelf.items.firstOrNull()?.art?.let(Uri::parse), grid = true)
             }
@@ -592,7 +662,7 @@ class PlaybackService : MediaLibraryService() {
                 shelves().getOrNull(parentId.removePrefix("shelf:").toIntOrNull() ?: -1)?.items?.mapNotNull { card(it, parentId) }.orEmpty()
             else -> {
                 val songs = tracksFor(parentId).map { it.toMediaItem("$parentId|${it.id}") }
-                if (songs.size > 1) listOf(shuffleRow(parentId)) + songs else songs
+                if (songs.size > 1 && graph.settings.value.autoShuffleRow) listOf(shuffleRow(parentId)) + songs else songs
             }
         }
     }
@@ -629,7 +699,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun searchSongs(query: String): List<Track> {
-        val online = runCatching {
+        val online = if (!graph.settings.value.autoSearchOnline) emptyList() else runCatching {
             graph.music.search(query, SearchFilter.SONGS).shelves.flatMap { it.items }
                 .filterIsInstance<SongItem>().map { it.track }
         }.getOrDefault(emptyList())
@@ -640,6 +710,7 @@ class PlaybackService : MediaLibraryService() {
     private inner class Callback : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             val pkg = controller.packageName
+            if (com.cadentelite.cadence.security.Integrity.problem(this@PlaybackService) != null) return MediaSession.ConnectionResult.reject()
             val allowed = pkg == packageName || pkg in trustedControllers || controller.isTrusted
             if (!allowed) return MediaSession.ConnectionResult.reject()
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
@@ -647,7 +718,16 @@ class PlaybackService : MediaLibraryService() {
                 .add(SessionCommand(CMD_SHUFFLE, Bundle.EMPTY))
                 .add(SessionCommand(CMD_REPEAT, Bundle.EMPTY))
                 .add(SessionCommand(CMD_RADIO, Bundle.EMPTY))
+                .add(SessionCommand(CMD_DISMISS, Bundle.EMPTY))
+                .add(SessionCommand(CMD_BACK, Bundle.EMPTY))
+                .add(SessionCommand(CMD_FORWARD, Bundle.EMPTY))
                 .build()
+            if (pkg in carPackages && graph.settings.value.autoPlayOnConnect && player.mediaItemCount > 0 && !player.isPlaying) {
+                scope.launch {
+                    player.prepare()
+                    player.play()
+                }
+            }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
                 .setCustomLayout(buttons())
@@ -664,6 +744,9 @@ class PlaybackService : MediaLibraryService() {
                 CMD_LIKE -> player.currentMediaItem?.toTrack()?.let { graph.library.toggleLike(it) }
                 CMD_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
                 CMD_REPEAT -> player.repeatMode = (player.repeatMode + 2) % 3
+                CMD_BACK -> player.seekBack()
+                CMD_FORWARD -> player.seekForward()
+                CMD_DISMISS -> if (controller.packageName == packageName) closePlayback()
                 CMD_RADIO -> player.currentMediaItem?.toTrack()?.let { seed ->
                     val more = runCatching { graph.music.radio(seed.id) }.getOrDefault(emptyList()).filter { it.id != seed.id }.take(30)
                     if (more.isNotEmpty()) {
@@ -737,7 +820,7 @@ class PlaybackService : MediaLibraryService() {
             val style = Bundle().apply {
                 putBoolean(STYLE_SUPPORTED, true)
                 putInt(STYLE_BROWSABLE, STYLE_LIST)
-                putInt(STYLE_PLAYABLE, STYLE_LIST)
+                putInt(STYLE_PLAYABLE, if (graph.settings.value.autoGridSongs) STYLE_GRID else STYLE_LIST)
                 putBoolean("android.media.browse.SEARCH_SUPPORTED", true)
             }
             LibraryResult.ofItem(folder(ROOT, "Cadence"), LibraryParams.Builder().setExtras(style).build())

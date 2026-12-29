@@ -73,10 +73,11 @@ class LyricsRepository(
         }
     }
 
-    private fun get(url: String, params: Map<String, String> = emptyMap()): String? {
+    private fun get(url: String, params: Map<String, String> = emptyMap(), headers: Map<String, String> = emptyMap()): String? {
         val built = url.toHttpUrl().newBuilder()
         params.forEach { (k, v) -> if (v.isNotBlank()) built.addQueryParameter(k, v) }
-        val request = Request.Builder().url(built.build()).header("User-Agent", "Cadence/5.00 (Android music player)").build()
+        val request = Request.Builder().url(built.build()).header("User-Agent", "Cadence/5.00 (Android music player)")
+            .apply { headers.forEach { (k, v) -> header(k, v) } }.build()
         return http.newCall(request).execute().use { if (it.isSuccessful) it.body?.string() else null }
     }
 
@@ -120,6 +121,21 @@ class LyricsRepository(
                         Line(start, l["text"].text.orEmpty(), spaced(words, l["text"].text.orEmpty()), l["end_time_ms"].long ?: 0)
                     },
                 )
+            }
+            LyricsSource.QQMUSIC -> {
+                val referer = mapOf("Referer" to "https://y.qq.com/")
+                val search = parseJson(
+                    get("https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg", mapOf("key" to "$title $artist", "format" to "json"), referer),
+                )
+                val hits = search["data"]["song"]["itemlist"].items
+                // This search has no durations, so insist on a matching title and artist.
+                val mid = hits.firstOrNull {
+                    it["name"].text.orEmpty().contains(title, true) && it["singer"].text.orEmpty().contains(artist, true)
+                }?.get("mid")?.text ?: return null
+                val body = parseJson(
+                    get("https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg", mapOf("songmid" to mid, "format" to "json", "nobase64" to "1"), referer),
+                )
+                convert(body["lyric"].text, source)
             }
             LyricsSource.LRCRED -> {
                 val root = parseJson(get("https://lrc.red/api/v1", mapOf("q" to "$title $artist")))
