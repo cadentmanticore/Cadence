@@ -1,0 +1,11 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="search" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_search">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.cadentelite.cadence" android:targetClass="com.cadentelite.cadence.MainActivity" android:data="cadence://app/search"/>
+    </shortcut>
+    <shortcut android:shortcutId="liked" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_liked">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.cadentelite.cadence" android:targetClass="com.cadentelite.cadence.MainActivity" android:data="cadence://app/liked"/>
+    </shortcut>
+    <shortcut android:shortcutId="recognize" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_recognize">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.cadentelite.cadence" android:targetClass="com.cadentelite.cadence.MainActivity" android:data="cadence://app/recognize"/>
+    </shortcut>
+</shortcuts>

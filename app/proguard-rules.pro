@@ -1,0 +1,21 @@
+# NewPipeExtractor uses Rhino (JavaScript engine) to solve stream signatures.
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.ClassFileWriter
+-keep class org.schabi.newpipe.extractor.** { *; }
+-dontwarn org.mozilla.javascript.**
+-dontwarn java.beans.**
+-dontwarn javax.script.**
+-dontwarn com.google.re2j.**
+-dontwarn jdk.dynalink.**
+-dontwarn org.jspecify.annotations.**
+-dontwarn javax.annotation.**
+
+# kotlinx.serialization
+-keepattributes *Annotation*, InnerClasses
+-keepclassmembers class com.cadentelite.cadence.** {
+    *** Companion;
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Protocol buffers used by NewPipeExtractor
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }

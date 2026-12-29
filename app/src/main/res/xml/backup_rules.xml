@@ -1,0 +1,4 @@
+<full-backup-content>
+    <exclude domain="sharedpref" path="secure_session.xml"/>
+    <exclude domain="file" path="downloads/"/>
+</full-backup-content>

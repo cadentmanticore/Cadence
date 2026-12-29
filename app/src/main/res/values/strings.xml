@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Cadence</string>
+    <string name="previous">Previous</string>
+    <string name="play_pause">Play or pause</string>
+    <string name="next">Next</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_liked">Liked songs</string>
+    <string name="shortcut_recognize">Identify song</string>
+</resources>
