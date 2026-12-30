@@ -111,6 +111,7 @@ fun LibraryScreen() {
                         app.navigate("downloads")
                     }
                 }
+                item { Entry("Cached songs", "Everything that plays without internet", Icons.Rounded.DownloadForOffline) { app.navigate("cached") } }
                 item { Entry("On this phone", "Music files stored on your device", Icons.Rounded.PhoneAndroid) { app.navigate("phone") } }
                 item { Entry("History", "Recently played", Icons.Rounded.History) { app.navigate("history") } }
                 item {

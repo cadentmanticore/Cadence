@@ -213,7 +213,13 @@ fun AppRoot(graph: Graph) {
         if (target == "player") app.expandPlayer() else app.navigate(target)
         pendingRoute.value = null
     }
-    LaunchedEffect(Unit) { graph.player.connect() }
+    LaunchedEffect(Unit) {
+        graph.player.connect()
+        val startup = graph.settings.value.plus.consoleStartup
+        if (graph.settings.value.plus.developer && startup.isNotBlank()) {
+            com.cadentelite.cadence.developer.DebugLog.info("startup script: " + com.cadentelite.cadence.developer.CadenceScript(com.cadentelite.cadence.developer.AppConsoleHost(app)).run(startup))
+        }
+    }
 
     val haze = remember { dev.chrisbanes.haze.HazeState() }
     CompositionLocalProvider(LocalApp provides app, LocalHaze provides haze) {
@@ -299,7 +305,21 @@ fun AppRoot(graph: Graph) {
                     composable("aodedit") { com.cadentelite.cadence.ui.screens.AodEditScreen() }
                     composable("playerlayout") { com.cadentelite.cadence.ui.screens.PlayerLayoutScreen() }
                     composable("recognize") { RecognizeScreen() }
-                    composable("together") { com.cadentelite.cadence.ui.screens.ResonanceHub() }
+                    composable("together") { com.cadentelite.cadence.ui.resonance.ResonanceHome() }
+                    composable("community/board") { com.cadentelite.cadence.ui.resonance.LeaderboardScreen() }
+                    composable("community/account") { com.cadentelite.cadence.ui.resonance.AccountScreen() }
+                    composable("community/status") { com.cadentelite.cadence.ui.resonance.StatusScreen() }
+                    composable("community/mod") { com.cadentelite.cadence.ui.resonance.ModerationScreen() }
+                    composable("community/space/{id}") { com.cadentelite.cadence.ui.resonance.SpaceScreen(it.arguments?.getString("id")?.toIntOrNull() ?: 0) }
+                    composable("community/chat/{id}/{kind}/{name}") {
+                        com.cadentelite.cadence.ui.resonance.ChatScreen(
+                            it.arguments?.getString("id")?.toIntOrNull() ?: 0, it.arguments?.getString("kind").orEmpty(), it.arguments?.getString("name").orEmpty(),
+                        )
+                    }
+                    composable("cached") { com.cadentelite.cadence.ui.screens.CachedScreen() }
+                    composable("github") { com.cadentelite.cadence.ui.screens.GitHubScreen() }
+                    composable("console") { com.cadentelite.cadence.ui.screens.ConsoleScreen() }
+                    composable("debuglog") { com.cadentelite.cadence.ui.screens.DebugLogScreen() }
                     composable("widgetstudio") { com.cadentelite.cadence.ui.screens.WidgetStudio() }
                     composable("studio") { com.cadentelite.cadence.ui.screens.ThemeStudio() }
                 }
@@ -420,8 +440,10 @@ private fun SongMenu() {
             if (!track.isLocal) {
                 MenuRow(Icons.Rounded.Share, "Share") { act { shareText(context, OtherSources.url(track.id)) } }
             }
-            if (!track.isLocal && app.graph.together.room.value != null) {
-                MenuRow(Icons.Rounded.Groups, "Send to Listen Together") { act { app.graph.together.send(track) } }
+            if (!track.isLocal && app.graph.rooms.active) {
+                MenuRow(Icons.Rounded.Groups, "Add to the room queue") {
+                    act { app.graph.scope.launch { runCatching { app.graph.rooms.command("enqueue", track) }.onFailure { app.toast(it.message ?: "Could not add") } } }
+                }
             }
             if (request.removeLabel != null && request.onRemove != null) {
                 MenuRow(Icons.Rounded.Delete, request.removeLabel) { act { request.onRemove.invoke() } }

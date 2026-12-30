@@ -1,5 +1,7 @@
 package com.cadentelite.cadence.ui
 
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Videocam
 import android.view.TextureView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -173,18 +175,18 @@ fun VideoSwitch(track: Track, modifier: Modifier = Modifier) {
             busy = false
         }
     }
-    Surface(modifier, shape = CircleShape, color = Color.Black.copy(alpha = 0.55f), contentColor = Color.White) {
+    Surface(modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf(false to "Song", true to "Video").forEach { (video, label) ->
-                val on = settings.videoMode == video
-                Text(
-                    label,
-                    Modifier.clip(CircleShape).background(if (on) Color.White.copy(alpha = 0.25f) else Color.Transparent)
-                        .clickable { choose(video) }.padding(horizontal = 16.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                )
+            listOf(false to Icons.Rounded.MusicNote, true to Icons.Rounded.Videocam).forEach { (video, icon) ->
+                val selected = video == (settings.videoMode && track.isVideo)
+                Box(
+                    Modifier.clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        .clickable(enabled = !busy) { choose(video) }.padding(horizontal = 18.dp, vertical = 7.dp),
+                ) {
+                    if (video && busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else Icon(icon, if (video) "Video" else "Song", Modifier.size(20.dp), tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                }
             }
-            if (busy) CircularProgressIndicator(Modifier.padding(horizontal = 6.dp).size(16.dp), strokeWidth = 2.dp, color = Color.White)
         }
     }
 }

@@ -397,6 +397,10 @@ private fun FullPlayer(state: PlayerState, track: Track, settled: Boolean) {
                     IconButton(onClick = { if (panel != Panel.ART) panel = Panel.ART else app.collapsePlayer() }) {
                         Icon(Icons.Rounded.KeyboardArrowDown, "Close", Modifier.size(32.dp))
                     }
+                    if (panel == Panel.ART && canHaveVideo(track)) {
+                        // Song or video sits at the top, where the eye already is.
+                        Box(Modifier.weight(1f).padding(start = 48.dp), contentAlignment = Alignment.Center) { VideoSwitch(track) }
+                    } else {
                     Column(Modifier.weight(1f).padding(start = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             when (panel) {
@@ -412,6 +416,7 @@ private fun FullPlayer(state: PlayerState, track: Track, settled: Boolean) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                    }
                     }
                     var casting by remember { mutableStateOf(false) }
                     if (casting) CastSheet { casting = false }
@@ -433,7 +438,6 @@ private fun FullPlayer(state: PlayerState, track: Track, settled: Boolean) {
                                 if (settings.videoMode && track.isVideo && canHaveVideo(track)) {
                                     MusicVideo(track, state.isPlaying, Modifier.fillMaxWidth().padding(vertical = 8.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
                                 } else ArtworkStage(state, track, immersive)
-                                if (canHaveVideo(track)) VideoSwitch(track, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
                             }
                             Panel.LYRICS -> LyricsPanel(track)
                             Panel.QUEUE -> QueuePanel(state)

@@ -54,8 +54,6 @@ class PlayerConnection(private val context: Context, private val graph: Graph) {
                     publish(c, events.contains(Player.EVENT_TIMELINE_CHANGED))
                 override fun onPlayerError(error: PlaybackException) {
                     mutableState.value = mutableState.value.copy(error = "Playback problem. Retrying…")
-                    val why = generateSequence<Throwable>(error) { it.cause }.last().message ?: error.errorCodeName
-                    Toast.makeText(context, "Playback: $why", Toast.LENGTH_LONG).show()
                 }
             })
             publish(c)
@@ -182,6 +180,17 @@ class PlayerConnection(private val context: Context, private val graph: Graph) {
     }
 
     fun next() = withController { it.seekToNext() }
+    fun pause() = withController { it.pause() }
+    fun resume() = withController {
+        if (it.playbackState == Player.STATE_IDLE) it.prepare()
+        it.play()
+    }
+    fun retry() = withController {
+        it.prepare()
+        it.play()
+    }
+    /** Temporary tempo change for room sync; pitch is kept. */
+    fun setSpeed(speed: Float) = withController { it.setPlaybackSpeed(speed) }
     fun previous() = withController { it.seekToPrevious() }
     fun seekTo(ms: Long) = withController { it.seekTo(ms.coerceAtLeast(0)) }
     fun seekBy(ms: Long) = withController { it.seekTo((it.currentPosition + ms).coerceAtLeast(0)) }

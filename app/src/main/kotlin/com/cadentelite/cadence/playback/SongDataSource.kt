@@ -169,10 +169,19 @@ private class RouterDataSource(
 
     /** Each quality is cached separately. A song already cached in high quality is always reused. */
     private fun cacheKey(id: String): String {
+        fun complete(key: String): Boolean {
+            val length = ContentMetadata.getContentLength(graph.mediaCache.getContentMetadata(key))
+            return length > 0 && graph.mediaCache.isCached(key, 0, length)
+        }
         val high = "$id|high"
-        val length = ContentMetadata.getContentLength(graph.mediaCache.getContentMetadata(high))
-        val complete = length > 0 && graph.mediaCache.isCached(high, 0, length)
-        return if (complete || prefersHigh(graph)) high else "$id|low"
+        val low = "$id|low"
+        // Offline, a finished low quality copy beats an unfinished high quality one.
+        return when {
+            complete(high) -> high
+            complete(low) && !com.cadentelite.cadence.developer.isOnline(graph.context) -> low
+            prefersHigh(graph) -> high
+            else -> low
+        }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int = active!!.read(buffer, offset, length)

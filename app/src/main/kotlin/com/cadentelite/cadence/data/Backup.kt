@@ -40,6 +40,9 @@ class Backup(private val context: Context, private val dao: CadenceDao, private 
         return store.json.encodeToString(BackupFile.serializer(), file)
     }
 
+    suspend fun snapshotText(): String = withContext(Dispatchers.IO) { snapshot() }
+    suspend fun restoreText(text: String) = withContext(Dispatchers.IO) { restore(text) }
+
     suspend fun exportTo(uri: Uri) = withContext(Dispatchers.IO) {
         val data = snapshot().toByteArray()
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(data) } ?: error("Couldn't write the file")

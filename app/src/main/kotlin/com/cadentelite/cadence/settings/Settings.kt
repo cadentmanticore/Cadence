@@ -206,15 +206,16 @@ data class Extra(
     val customWidgets: List<CustomWidget> = emptyList(),
     val stallGuard: Boolean = true,
     val stallSeconds: Int = 12,
+    val plus: Plus = Plus(),
 )
 
 @Serializable
 data class Settings(
     // Appearance
-    val theme: ThemeMode = ThemeMode.DARK,
-    val accent: AccentSource = AccentSource.ARTWORK,
-    val accentHue: Float = 262f,
-    val accentSaturation: Float = 0.65f,
+    val theme: ThemeMode = ThemeMode.BLACK,
+    val accent: AccentSource = AccentSource.CUSTOM,
+    val accentHue: Float = 0f,
+    val accentSaturation: Float = 0f,
     val cornerRadius: Float = 20f,
     val appFont: AppFont = AppFont.JAKARTA,
     val textWeight: Int = 0,
@@ -381,10 +382,6 @@ data class Settings(
     val lastFmSecret: String = "",
     val lastFmSession: String = "",
     val lastFmUser: String = "",
-    // Listen together
-    val togetherName: String = "",
-    val togetherServer: String = "wss://metroserverx.meowery.eu/ws",
-    val togetherNotify: Boolean = true,
     // Updates
     val updateAutoCheck: Boolean = true,
     val updatePrerelease: Boolean = false,
@@ -441,9 +438,9 @@ data class Settings(
     // Widgets
     val widgetTheme: WidgetTheme = WidgetTheme.ARTWORK,
     val widgetOpacity: Float = 0.96f,
-    val widgetCorner: Float = 28f,
+    val widgetCorner: Float = 40f,
     val widgetFont: AppFont = AppFont.OUTFIT,
-    val widgetTextScale: Float = 1f,
+    val widgetTextScale: Float = 1.15f,
     // Always-on screen
     val aodItems: List<AodItem> = defaultAodItems,
     val aodClock: AodClock = AodClock.BOLD,
@@ -529,6 +526,8 @@ data class Settings(
     val customWidgets: List<CustomWidget> get() = extra.customWidgets
     val stallGuard: Boolean get() = extra.stallGuard
     val stallSeconds: Int get() = extra.stallSeconds
+    val plus: Plus get() = extra.plus
+    fun plus(change: Plus.() -> Plus): Settings = copy(extra = extra.copy(plus = extra.plus.change()))
 }
 
 private val Context.store by preferencesDataStore("cadence_settings")
@@ -548,7 +547,17 @@ class SettingsStore(private val context: Context, private val scope: CoroutineSc
         migrate(raw?.let { runCatching { json.decodeFromString<Settings>(it) }.getOrNull() } ?: Settings())
 
     /** Settings written by older releases gain the lyrics providers added since. */
-    private fun migrate(s: Settings): Settings =
+    private fun migrate(s: Settings): Settings = monochrome(older(s))
+
+    /** 1.00 moves the old purple default to black and white. A theme you picked yourself is kept. */
+    private fun monochrome(s: Settings): Settings {
+        if (s.schema >= 1000) return s
+        val untouched = s.paletteId == "dynamic" && s.accentHue == 262f && s.accent != AccentSource.WALLPAPER
+        return if (!untouched) s.copy(schema = 1000)
+        else s.copy(schema = 1000, theme = ThemeMode.BLACK, accent = AccentSource.CUSTOM, accentHue = 0f, accentSaturation = 0f)
+    }
+
+    private fun older(s: Settings): Settings =
         if (s.schema >= 700) s else s.copy(
             schema = 700,
             lyricsSources = (s.lyricsSources + LyricsSource.entries).distinct(),

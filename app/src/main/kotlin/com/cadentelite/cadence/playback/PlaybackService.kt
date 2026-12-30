@@ -1,6 +1,9 @@
 package com.cadentelite.cadence.playback
 
 import android.app.PendingIntent
+import android.widget.Toast
+import com.cadentelite.cadence.developer.DebugLog
+import com.cadentelite.cadence.developer.Errors
 import android.content.Context
 import android.media.audiofx.PresetReverb
 import android.os.SystemClock
@@ -265,7 +268,7 @@ class PlaybackService : MediaLibraryService() {
             val track = mediaItem?.toTrack()
             playingId = track?.id
             if (track != null) {
-                graph.resonance.publishNowPlaying(track)
+                DebugLog.debug("Playing ${track.title} [${track.id}]")
                 com.cadentelite.cadence.data.DiscordShare.nowPlaying(graph, track)
             }
             startedAt = System.currentTimeMillis()
@@ -310,20 +313,46 @@ class PlaybackService : MediaLibraryService() {
         override fun onPlayerError(error: PlaybackException) {
             val item = player.currentMediaItem ?: return
             val track = item.toTrack() ?: return
-            if (!track.isLocal && retries < 2) {
-                // First failure: drop the cached link and try the other stream route.
-                retries++
-                graph.streams.invalidate(track.id)
-                runCatching {
-                    graph.mediaCache.removeResource("${track.id}|high")
-                    graph.mediaCache.removeResource("${track.id}|low")
+            val rules = graph.settings.value.plus
+            val code = Errors.fromPlayer(error.errorCode)
+            val why = generateSequence<Throwable>(error) { it.cause }.last().message ?: error.errorCodeName
+            DebugLog.error(code, "${track.title} [${track.id}] attempt ${retries + 1}: $why")
+            when (val step = Errors.decide(code, retries, consecutiveErrors, player.hasNextMediaItem(), track.isLocal, rules)) {
+                is Errors.Step.Retry -> {
+                    retries++
+                    forget(track.id)
+                    val failed = item.mediaId
+                    scope.launch {
+                        delay(step.delayMs.toLong())
+                        if (player.currentMediaItem?.mediaId == failed) player.prepare()
+                    }
                 }
-                player.prepare()
-            } else if (++consecutiveErrors < 4 && player.hasNextMediaItem()) {
-                player.seekToNextMediaItem()
-                player.prepare()
+                Errors.Step.Skip -> {
+                    consecutiveErrors++
+                    notifyError(code, "Skipping ${track.title}")
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                }
+                Errors.Step.Stop -> {
+                    player.pause()
+                    notifyError(code, "Stopped on ${track.title}")
+                }
+                Errors.Step.Stay -> notifyError(code, "Could not play ${track.title}")
             }
         }
+    }
+
+    /** Drops the saved link and cached bytes so the next attempt starts clean. */
+    private fun forget(id: String) {
+        graph.streams.invalidate(id)
+        runCatching {
+            graph.mediaCache.removeResource("$id|high")
+            graph.mediaCache.removeResource("$id|low")
+        }
+    }
+
+    private fun notifyError(code: String, message: String) {
+        if (graph.settings.value.plus.errorToast) Toast.makeText(this, "$message ($code)", Toast.LENGTH_SHORT).show()
     }
 
     private suspend fun ticker() {
@@ -484,6 +513,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Keeps music going by appending similar songs as the queue runs out. */
     private fun extendRadio() {
+        if (graph.rooms.active) return
         if (player.currentMediaItem?.mediaId?.contains(':') == true) return
         if (!graph.settings.value.endlessRadio || radioJob?.isActive == true) return
         if (player.repeatMode != Player.REPEAT_MODE_OFF) return

@@ -54,6 +54,9 @@ fun isNewer(candidate: String, current: String): Boolean {
     return false
 }
 
+/** Updates only ever come from this repository. It is a constant on purpose: no setting, backup or script can redirect it. */
+const val RELEASE_REPO = "cadentmanticore/Cadence"
+
 class Updater(private val context: Context, private val http: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
     private val mutable = MutableStateFlow<UpdateState>(UpdateState.Idle)

@@ -44,6 +44,8 @@ fun hsl(h: Float, s: Float, l: Float) = Color.hsl(((h % 360) + 360) % 360, s.coe
 private fun scheme(a: Accent, dark: Boolean, black: Boolean): ColorScheme {
     val h = a.hue
     val s = a.saturation
+    // No saturation means true black and white rather than greys with a grey accent.
+    if (s < 0.01f) return monochrome(dark, black)
     return if (dark) {
         val bg = if (black) Color.Black else hsl(h, s * 0.28f, 0.062f)
         fun level(l: Float) = hsl(h, s * 0.22f, if (black) l - 0.045f else l)
@@ -96,6 +98,31 @@ private fun scheme(a: Accent, dark: Boolean, black: Boolean): ColorScheme {
             surfaceContainerHighest = hsl(h, s * 0.28f, 0.89f),
             outline = hsl(h, s * 0.1f, 0.55f),
             outlineVariant = hsl(h, s * 0.2f, 0.84f),
+        )
+    }
+}
+
+private fun monochrome(dark: Boolean, black: Boolean): ColorScheme {
+    fun grey(v: Int) = Color(v, v, v)
+    return if (dark) {
+        val bg = if (black) Color.Black else grey(12)
+        val lift = if (black) 0 else 10
+        darkColorScheme(
+            primary = Color.White, onPrimary = Color.Black, primaryContainer = grey(38 + lift), onPrimaryContainer = Color.White,
+            secondary = grey(200), onSecondary = Color.Black, secondaryContainer = grey(42 + lift), onSecondaryContainer = Color.White,
+            tertiary = grey(170), background = bg, onBackground = grey(245), surface = bg, onSurface = grey(245),
+            surfaceVariant = grey(32 + lift), onSurfaceVariant = grey(160), surfaceContainerLowest = bg,
+            surfaceContainerLow = grey(14 + lift), surfaceContainer = grey(18 + lift), surfaceContainerHigh = grey(26 + lift),
+            surfaceContainerHighest = grey(36 + lift), outline = grey(110), outlineVariant = grey(48),
+        )
+    } else {
+        lightColorScheme(
+            primary = Color.Black, onPrimary = Color.White, primaryContainer = grey(226), onPrimaryContainer = Color.Black,
+            secondary = grey(70), onSecondary = Color.White, secondaryContainer = grey(228), onSecondaryContainer = Color.Black,
+            tertiary = grey(90), background = Color.White, onBackground = grey(10), surface = Color.White, onSurface = grey(10),
+            surfaceVariant = grey(236), onSurfaceVariant = grey(90), surfaceContainerLowest = Color.White,
+            surfaceContainerLow = grey(247), surfaceContainer = grey(242), surfaceContainerHigh = grey(235),
+            surfaceContainerHighest = grey(228), outline = grey(140), outlineVariant = grey(214),
         )
     }
 }

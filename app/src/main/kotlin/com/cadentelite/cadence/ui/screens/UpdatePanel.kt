@@ -33,7 +33,7 @@ internal fun UpdatePanel() {
         fun check() {
             app.graph.scope.launch {
                 val s = app.graph.settings.value
-                app.graph.updater.check(s.updateRepo, s.updatePrerelease)
+                app.graph.updater.check(com.cadentelite.cadence.data.RELEASE_REPO, s.updatePrerelease)
             }
         }
         when (val now = state) {

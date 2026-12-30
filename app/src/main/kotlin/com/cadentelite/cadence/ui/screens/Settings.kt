@@ -108,13 +108,14 @@ private val pageIcons: Map<String, ImageVector> = mapOf(
     "together" to Icons.Rounded.Groups, "integrations" to Icons.Rounded.Sync, "storage" to Icons.Rounded.Storage,
     "privacy" to Icons.Rounded.Lock, "backup" to Icons.Rounded.Backup, "account" to Icons.Rounded.Person,
     "updates" to Icons.Rounded.SystemUpdate,
+    "home" to Icons.Rounded.Public, "github" to Icons.Rounded.Sync, "developer" to Icons.Rounded.Tune,
 )
 
 private val rootGroups = listOf(
-    "Make it yours" to listOf("appearance", "background", "motion", "icons", "layout", "widgets", "aod"),
+    "Make it yours" to listOf("appearance", "background", "motion", "icons", "home", "layout", "widgets", "aod"),
     "Player" to listOf("player", "gestures", "lyrics", "playback", "auto"),
     "Sound and music" to listOf("audio", "sources", "together", "integrations"),
-    "Your data" to listOf("account", "storage", "privacy", "backup", "updates"),
+    "Your data" to listOf("account", "storage", "privacy", "backup", "github", "updates", "developer"),
 )
 
 @Composable
@@ -150,6 +151,7 @@ fun SettingsScreen(page: String?) {
                     val (title, ids) = rootGroups[g]
                     Group(title) {
                         ids.forEach { id ->
+                            if (id == "developer" && !s.plus.developer) return@forEach
                             val info = settingsPages.getValue(id)
                             ClickRow(info.first, info.second, pageIcons[id]) { app.navigate("settings/$id") }
                         }

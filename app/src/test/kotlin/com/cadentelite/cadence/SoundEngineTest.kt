@@ -52,4 +52,12 @@ class SoundEngineTest {
         }
         assertTrue("peak $peak", peak > 2_500f)
     }
+
+    @Test
+    fun warmthSaturatesWithoutClippingOrOffset() {
+        var loudest = 0f
+        run(SoundEngine.Params(warmth = 1f), 1, 30_000f) { _, e -> loudest = maxOf(loudest, kotlin.math.abs(e.left)) }
+        org.junit.Assert.assertTrue("too loud: $loudest", loudest <= 32767f)
+        run(SoundEngine.Params(warmth = 1f), 1, 0f) { _, e -> org.junit.Assert.assertEquals(0f, e.left, 1f) }
+    }
 }

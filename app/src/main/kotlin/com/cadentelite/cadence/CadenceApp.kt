@@ -59,8 +59,9 @@ class Graph(val context: Context) {
     val backup = Backup(context, database.dao(), settings)
     val player by lazy { PlayerConnection(context, this) }
     val caster by lazy { com.cadentelite.cadence.cast.Caster(this) }
-    val resonance by lazy { com.cadentelite.cadence.together.Resonance(this) }
-    val together by lazy { com.cadentelite.cadence.together.Together(this) }
+    val vault = com.cadentelite.cadence.security.Vault(context)
+    val api = com.cadentelite.cadence.resonance.CadenceApi(this)
+    val rooms = com.cadentelite.cadence.resonance.Rooms(this)
 
     val mediaCache by lazy {
         SimpleCache(
@@ -86,11 +87,22 @@ class CadenceApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         graph = Graph(this)
+        com.cadentelite.cadence.developer.DebugLog.start(filesDir)
+        com.cadentelite.cadence.developer.DebugLog.level = graph.settings.value.plus.logLevel
+        // Record crashes before the system handles them, so they show up in the log next launch.
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            com.cadentelite.cadence.developer.DebugLog.error("CAD-999", "Crash: $error at ${error.stackTrace.firstOrNull()}")
+            previous?.uncaughtException(thread, error)
+        }
+        // A crash inside a room must not leave the room sound stuck on.
+        graph.rooms.useRoomSound(false)
+        graph.scope.launch { com.cadentelite.cadence.resonance.reportListening(graph) }
         graph.scope.launch { graph.backup.autoSnapshot() }
         graph.scope.launch { runCatching { graph.backup.syncChosenFile() } }
         graph.scope.launch { runCatching { graph.streams.warmUp() } }
         val s = graph.settings.value
-        if (s.updateAutoCheck) graph.scope.launch { graph.updater.check(s.updateRepo, s.updatePrerelease) }
+        if (s.updateAutoCheck) graph.scope.launch { graph.updater.check(com.cadentelite.cadence.data.RELEASE_REPO, s.updatePrerelease) }
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)

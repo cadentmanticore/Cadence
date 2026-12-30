@@ -115,6 +115,7 @@ fun SyncedLyrics(entity: LyricsEntity) {
             itemsIndexed(lines) { index, line ->
                 LyricLine(
                     line = line,
+                    index = index,
                     on = index == active,
                     past = index < active,
                     distance = if (active < 0) 1 else abs(index - active),
@@ -131,6 +132,7 @@ fun SyncedLyrics(entity: LyricsEntity) {
 @Composable
 private fun LyricLine(
     line: Line,
+    index: Int,
     on: Boolean,
     past: Boolean,
     distance: Int,
@@ -174,6 +176,7 @@ private fun LyricLine(
         Modifier.fillMaxWidth()
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(vertical = settings.lyricsGap.dp)
+            .lyricsEntrance(index, on)
             .graphicsLayer {
                 // Inactive lines sit slightly smaller so the active one can grow without reflowing.
                 val big = settings.lyricsActiveScale

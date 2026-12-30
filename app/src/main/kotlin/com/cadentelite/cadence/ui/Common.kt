@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import coil.compose.AsyncImage
 import com.cadentelite.cadence.model.AlbumItem
 import com.cadentelite.cadence.model.ArtistItem
@@ -285,7 +286,10 @@ fun SectionTitle(title: String, action: String? = null, onAction: () -> Unit = {
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (LocalSettings.current.uppercaseSections) title.uppercase() else title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 2)
+        Text(
+            if (LocalSettings.current.uppercaseSections) title.uppercase() else title, Modifier.weight(1f), maxLines = 2,
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black, letterSpacing = (-0.03).em),
+        )
         if (action != null) TextButton(onClick = onAction) { Text(action) }
     }
 }

@@ -219,10 +219,12 @@ internal fun IconGallery() {
 @Composable
 internal fun ClearSearchRow() {
     val app = LocalApp.current
-    ClickRow("Clear search history", chevron = false) {
+    var confirm by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (confirm) com.cadentelite.cadence.ui.Confirm("Clear search history?", "Your recent searches are removed.", "Clear", { confirm = false }) {
         app.graph.scope.launch { app.library.dao.clearSearches() }
         app.toast("Search history cleared")
     }
+    ClickRow("Clear search history", chevron = false) { confirm = true }
 }
 
 /** Matches each line of a CSV or M3U file against the catalogue and saves the result as a playlist. */

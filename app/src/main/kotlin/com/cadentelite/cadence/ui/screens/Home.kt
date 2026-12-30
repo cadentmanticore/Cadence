@@ -1,5 +1,14 @@
 package com.cadentelite.cadence.ui.screens
 
+import com.cadentelite.cadence.algorithm.Candidate
+import com.cadentelite.cadence.algorithm.Listen
+import com.cadentelite.cadence.algorithm.Ranker
+import com.cadentelite.cadence.algorithm.Source
+import com.cadentelite.cadence.algorithm.Taste
+import com.cadentelite.cadence.algorithm.Tuning
+import com.cadentelite.cadence.data.SongEntity
+import com.cadentelite.cadence.ui.resonance.display
+import com.cadentelite.cadence.ui.resonance.springClick
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -102,15 +111,44 @@ private object HomeCache {
     var similar: List<Pair<String, Shelf>> = emptyList()
 }
 
-/** Quick picks blend songs related to what you play with your own favourites; new users get charts. */
-private suspend fun buildPicks(graph: Graph, seeds: List<Track>): List<Track> {
-    val online = seeds.filter { !it.isLocal && ':' !in it.id }.shuffled().take(3)
-    val related = online.flatMap { seed ->
-        runCatching { graph.music.radio(seed.id) }.getOrDefault(emptyList()).filter { it.id != seed.id }.take(12)
+private fun SongEntity.listen() = Listen(id, title, artist, durationSec, playCount, playedMs, lastPlayed, likedAt != null)
+
+private fun tuningOf(s: com.cadentelite.cadence.settings.Settings) =
+    Tuning(s.plus.discovery.toDouble(), s.plus.artistVariety, s.plus.matchMyLanguages)
+
+/** Keeps only what the ranker accepts, in its order. */
+private fun ranked(tracks: List<Pair<Track, Source>>, taste: Taste, tuning: Tuning, limit: Int): List<Track> {
+    val byId = tracks.associate { it.first.id to it.first }
+    val candidates = tracks.mapIndexed { i, (t, source) -> Candidate(t.id, t.title, t.artist, source, i % 12) }
+    return Ranker.rank(candidates, taste, tuning, limit).mapNotNull { byId[it.id] }
+}
+
+/**
+ * Quick picks come from songs related to what you finish, plus your own favourites, ranked by the
+ * taste engine. Charts are used only when there is nothing at all to go on.
+ */
+private suspend fun buildPicks(graph: Graph, history: List<SongEntity>): List<Track> {
+    val settings = graph.settings.value
+    val taste = Taste.from(history.map { it.listen() }, System.currentTimeMillis(), settings.plus.interests)
+    val seeds = history.filter { it.id !in taste.skipped && it.localUri == null && ':' !in it.id }
+        .sortedByDescending { taste.affinity(it.artist) }.take(12).shuffled().take(4).map { it.toTrack() }
+    val related = seeds.flatMap { seed ->
+        runCatching { graph.music.radio(seed.id) }.getOrDefault(emptyList()).filter { it.id != seed.id }.take(15)
+    }.toMutableList()
+    if (seeds.isEmpty()) {
+        // A new listener: start from the artists named during setup.
+        settings.plus.interests.shuffled().take(4).forEach { artist ->
+            related += runCatching { graph.music.search(artist, SearchFilter.SONGS) }.getOrNull()
+                ?.shelves?.flatMap { it.items }?.filterIsInstance<SongItem>()?.take(10)?.map { it.track }.orEmpty()
+        }
     }
-    if (related.size >= 8) return (related + seeds.shuffled().take(6)).distinctBy { it.id }.shuffled().take(32)
-    val charts = runCatching { graph.catalog.charts(graph.settings.value.chartSource, 30) }.getOrDefault(emptyList())
-    return (seeds.take(8) + charts.shuffled()).distinctBy { it.id }.take(32)
+    val own = history.shuffled().take(10).map { it.toTrack() }
+    if (settings.plus.tasteHome) {
+        val picks = ranked(related.map { it to Source.RELATED } + own.map { it to Source.LIBRARY }, taste, tuningOf(settings), 32)
+        if (picks.size >= 4) return picks
+    }
+    val charts = runCatching { graph.catalog.charts(settings.chartSource, 30) }.getOrDefault(emptyList())
+    return (related + own + charts.shuffled()).distinctBy { it.id }.take(32)
 }
 
 @Composable
@@ -180,8 +218,7 @@ fun HomeScreen() {
         if (refresh == 0 && picks.isNotEmpty() && System.currentTimeMillis() - HomeCache.picksAt < 30 * 60_000) return@LaunchedEffect
         // Wait a moment so the database has delivered the history before deciding what to suggest.
         kotlinx.coroutines.delay(400)
-        val seeds = (heavy.take(10) + recent.take(10) + liked.take(10)).map { it.toTrack() }.distinctBy { it.id }
-        picks = buildPicks(app.graph, seeds)
+        picks = buildPicks(app.graph, (heavy + recent + liked).distinctBy { it.id })
         HomeCache.picks = picks
         HomeCache.picksAt = System.currentTimeMillis()
         val shelves = recent.map { it.toTrack() }.filter { !it.isLocal && ':' !in it.id }.distinctBy { it.artist }
@@ -202,6 +239,12 @@ fun HomeScreen() {
         }
     }
 
+    val taste = remember(heavy, recent, liked, settings.plus.interests) {
+        Taste.from((heavy + recent + liked).map { it.listen() }, System.currentTimeMillis(), settings.plus.interests)
+    }
+    // Once there is taste to go on, rows that ignore it stay out of the way.
+    val focused = settings.plus.tasteHome && !settings.plus.showGenericShelves && !taste.isEmpty
+
     PullToRefreshBox(isRefreshing = loading && page != null, onRefresh = { refresh++ }, Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize().statusBarsPadding(),
@@ -209,9 +252,16 @@ fun HomeScreen() {
             verticalArrangement = Arrangement.spacedBy(settings.sectionSpacing.dp),
         ) {
             item(key = "header") { HomeHeader() }
+            if (chip == null && settings.plus.tasteHome) picks.firstOrNull()?.let { top ->
+                item(key = "foryou") {
+                    ForYou(top, taste.topArtists(3)) { app.player.play(picks, 0) }
+                }
+            }
 
             settings.homeSections.forEach { section ->
                 if (chip != null && section != HomeSection.MOODS && section != HomeSection.DISCOVER) return@forEach
+                if (focused && (section == HomeSection.CHARTS || section == HomeSection.RELEASES)) return@forEach
+                if (focused && chip == null && section == HomeSection.DISCOVER && account == null) return@forEach
                 when (section) {
                     HomeSection.MOODS -> if (chips.isNotEmpty()) item(key = "chips") {
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -353,7 +403,15 @@ fun HomeScreen() {
                     HomeSection.DISCOVER -> {
                         val current = page
                         when {
-                            current != null -> items(current.shelves) { ShelfRow(it) }
+                            current != null -> items(
+                                if (!focused || chip != null) current.shelves else current.shelves.mapNotNull { shelf ->
+                                    // Songs the ranker rejects are removed; albums and playlists stay.
+                                    val kept = shelf.items.filter { item ->
+                                        item !is SongItem || Ranker.score(Candidate(item.track.id, item.track.title, item.track.artist, Source.ACCOUNT), taste, tuningOf(settings)) != null
+                                    }
+                                    if (kept.isEmpty()) null else shelf.copy(items = kept)
+                                },
+                            ) { ShelfRow(it) }
                             error != null -> item(key = "error") {
                                 EmptyState("Can't reach YouTube Music", error.orEmpty(), action = "Try again") { refresh++ }
                             }
@@ -378,6 +436,29 @@ private fun LazyListScope.titled(key: String, title: String, action: String? = n
         Column {
             SectionTitle(title, action, onAction)
             content()
+        }
+    }
+}
+
+/** The first thing on Home: one song, set large. */
+@Composable
+private fun ForYou(track: Track, artists: List<String>, play: () -> Unit) {
+    val scale = LocalSettings.current.plus.heroScale
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).springClick(play).clip(RoundedCornerShape(40.dp)).background(colors.surfaceContainer)
+            .height((340 * scale.coerceAtLeast(0.8f)).dp),
+    ) {
+        Artwork(track.art, Modifier.fillMaxSize(), RoundedCornerShape(40.dp))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.92f)))))
+        Column(Modifier.align(Alignment.BottomStart).padding(24.dp)) {
+            Text("FOR YOU", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 4.sp), color = Color.White.copy(alpha = 0.75f))
+            Text(track.title, style = display((44 * scale).toInt()), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, style = MaterialTheme.typography.titleLarge, color = Color.White.copy(alpha = 0.8f), maxLines = 1)
+            if (artists.isNotEmpty()) Text(
+                "Because you play " + artists.joinToString(", ") { a -> a.split(' ').joinToString(" ") { it.replaceFirstChar(Char::uppercase) } },
+                Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.65f), maxLines = 1,
+            )
         }
     }
 }
@@ -421,9 +502,10 @@ private fun HomeHeader() {
                 else -> "Late night"
             }
             val name = settings.greetingName.ifBlank { account?.name?.takeIf { it != "Google account" }?.substringBefore(' ').orEmpty() }
+            val size = (46 * settings.plus.heroScale).toInt()
             Text(
-                if (name.isBlank()) hello else "$hello, $name",
-                Modifier.padding(top = 12.dp), style = MaterialTheme.typography.headlineMedium,
+                if (name.isBlank()) hello.replace(' ', '\n') + "." else "$hello,\n$name.",
+                Modifier.padding(top = 18.dp, bottom = 4.dp), style = display(size),
             )
         }
     }

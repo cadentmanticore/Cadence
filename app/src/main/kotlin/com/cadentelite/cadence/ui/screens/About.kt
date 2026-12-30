@@ -1,5 +1,11 @@
 package com.cadentelite.cadence.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,24 +40,56 @@ import com.cadentelite.cadence.ui.LocalApp
 import com.cadentelite.cadence.ui.LocalBottomSpace
 
 /** Add your links here. An empty link shows "Link coming soon". */
-private const val GITHUB_URL = ""
+private const val GITHUB_URL = "https://github.com/cadentmanticore/Cadence"
 private const val DISCORD_URL = ""
 
-private class Contributor(val name: String, val tags: List<String>)
+private class Contributor(val name: String, val tags: List<String>, val avatar: String? = null)
 
-private val contributors = listOf(Contributor("cadentmanticore", listOf("Creator of Cadence")))
+private val creator = Contributor("cadentmanticore", listOf("Creator of Cadence", "Owner"), "https://github.com/cadentmanticore.png")
+
+@kotlinx.serialization.Serializable
+private data class RepoContributor(val login: String, val avatar_url: String = "", val contributions: Int = 0, val type: String = "User")
+
+/** Everyone who has committed to Cadence or its server, read from GitHub. */
+private suspend fun loadContributors(graph: com.cadentelite.cadence.Graph): List<Contributor> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val found = listOf("cadentmanticore/Cadence", "cadentmanticore/cadence-server").flatMap { repo ->
+        runCatching {
+            graph.http.newCall(okhttp3.Request.Builder().url("https://api.github.com/repos/$repo/contributors?per_page=50").build()).execute().use { r ->
+                graph.api.json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(RepoContributor.serializer()), r.body?.string().orEmpty())
+            }
+        }.getOrDefault(emptyList())
+    }
+    listOf(creator) + found.filter { it.type == "User" && !it.login.equals(creator.name, true) }.distinctBy { it.login }
+        .map { Contributor(it.login, listOf("Contributor", "${it.contributions} commits"), it.avatar_url) }
+}
 
 @Composable
 fun AboutScreen() {
     val app = LocalApp.current
     val uri = LocalUriHandler.current
     fun open(link: String) = if (link.isBlank()) app.toast("Link coming soon") else uri.openUri(link)
+    var contributors by remember { mutableStateOf(listOf(creator)) }
+    var taps by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { contributors = loadContributors(app.graph) }
+    fun tapLogo() {
+        if (app.graph.settings.value.plus.developer) {
+            app.navigate("settings/developer")
+            return
+        }
+        taps++
+        if (taps >= 7) {
+            app.graph.settings.update { it.plus { copy(developer = true) } }
+            app.toast("Developer options enabled")
+        } else if (taps >= 3) {
+            app.toast("${7 - taps} more taps to developer options")
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         TopBar("About")
         LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomSpace.current + 32.dp), modifier = Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(112.dp).clip(RoundedCornerShape(32.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(112.dp).clip(RoundedCornerShape(32.dp)).background(Color.Black).clickable { tapLogo() }, contentAlignment = Alignment.Center) {
                         Icon(painterResource(R.drawable.ic_brand), null, Modifier.size(120.dp), tint = Color.Unspecified)
                     }
                     Text("Cadence", style = MaterialTheme.typography.headlineLarge)
@@ -69,9 +107,10 @@ fun AboutScreen() {
             item {
                 Group("Contributors") {
                     contributors.forEach { person ->
-                        Row(Modifier.fillMaxWidth().clickable { open(GITHUB_URL) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable { open("https://github.com/${person.name}") }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                                 Text(person.name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                person.avatar?.let { coil.compose.AsyncImage(it, null, Modifier.size(48.dp)) }
                             }
                             Column(Modifier.padding(start = 14.dp)) {
                                 Text(person.name, style = MaterialTheme.typography.titleMedium)

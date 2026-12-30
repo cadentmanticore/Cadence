@@ -38,12 +38,13 @@ class SoundEngine {
         val bassDb: Float = 0f,
         val trebleDb: Float = 0f,
         val compressor: Float = 0f,
+        val warmth: Float = 0f,
         val vocal: Float = 0f,
     ) {
         val filtered: Boolean get() = bands?.any { it != 0f } == true || bassDb != 0f || trebleDb != 0f
         val neutral: Boolean
             get() = gain == 1f && !mono && balance == 0f && !spatial && crossfeed == 0f && !stable &&
-                hiss == 0f && clarity == 0f && bass == 0f && width == 1f && !filtered && compressor == 0f && vocal == 0f
+                hiss == 0f && clarity == 0f && bass == 0f && width == 1f && !filtered && compressor == 0f && vocal == 0f && warmth == 0f
 
         companion object {
             fun from(s: Settings) = Params(
@@ -57,7 +58,7 @@ class SoundEngine {
                 bands = if (s.studioEq) s.studioBands.toFloatArray() else null,
                 q = s.studioQ.coerceIn(0.3f, 6f),
                 bassDb = s.bassShelfDb.coerceIn(-12f, 12f), trebleDb = s.trebleShelfDb.coerceIn(-12f, 12f),
-                compressor = s.compressor.coerceIn(0f, 1f), vocal = s.vocalReduce.coerceIn(0f, 1f),
+                compressor = s.compressor.coerceIn(0f, 1f), vocal = s.vocalReduce.coerceIn(0f, 1f), warmth = s.plus.warmth.coerceIn(0f, 1f),
             )
         }
     }
@@ -172,6 +173,14 @@ class SoundEngine {
         at = 0; roomAt = 0
     }
 
+    /** Soft, slightly asymmetric saturation on the 16 bit scale: adds harmonics, never clips harder. */
+    private fun warm(x: Float, amount: Float): Float {
+        val n = x / 32768f
+        val drive = 1f + amount * 1.6f
+        val shaped = (kotlin.math.tanh(n * drive + 0.08f * amount) - kotlin.math.tanh(0.08f * amount)) / kotlin.math.tanh(drive)
+        return (n + (shaped - n) * amount) * 32768f
+    }
+
     fun process(inL: Float, inR: Float) {
         val p = params
         var l = inL
@@ -280,6 +289,11 @@ class SoundEngine {
             }
         } else {
             leveller += aSmooth * (1f - leveller)
+        }
+
+        if (p.warmth > 0f) {
+            l = warm(l, p.warmth)
+            r = warm(r, p.warmth)
         }
 
         var squeeze = 1f

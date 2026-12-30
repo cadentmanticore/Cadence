@@ -48,7 +48,10 @@ val settingsPages: Map<String, Pair<String, String>> = linkedMapOf(
     "widgets" to ("Widgets" to "Make your own, plus ten ready widgets"),
     "aod" to ("Always-on screen" to "Drag-and-drop clock, art and lyrics"),
     "sources" to ("Music sources & content" to "Providers, region, filters"),
-    "together" to ("Resonance" to "Protected rooms, search, chat, sharing"),
+    "together" to ("Resonance" to "Community, rooms, leaderboard, security"),
+    "home" to ("Home & recommendations" to "Your taste, variety, discovery"),
+    "github" to ("GitHub & Codespaces" to "Token, your own server"),
+    "developer" to ("Developer options" to "Console, logs, error rules"),
     "integrations" to ("Scrobbling" to "ListenBrainz and Last.fm"),
     "storage" to ("Downloads & storage" to "Offline quality, cache"),
     "privacy" to ("Privacy & security" to "App lock, history"),
@@ -106,6 +109,7 @@ internal val whole: (Float) -> String = { "${it.toInt()}" }
 
 val settingsEntries: List<Entry> = buildList {
     addAll(extraEntries)
+    addAll(plusEntries)
     // Themes
     add(block("appearance", "Theme gallery", "Themes", "basic advanced cozy azure toxic inferno water celestial sakura color palette") { s, u -> ThemeGallery(s, u) })
     val dynamic: (Settings) -> Boolean = { it.paletteId == "dynamic" }
@@ -326,13 +330,15 @@ val settingsEntries: List<Entry> = buildList {
     add(text("backup", "WebDAV", "WebDAV folder", "https://cloud.example.com/remote.php/dav/files/you", "Not set", keywords = "nextcloud cloud", get = { it.webdavUrl }) { copy(webdavUrl = it) })
     add(text("backup", "WebDAV", "WebDAV user", "Username", "Not set", get = { it.webdavUser }) { copy(webdavUser = it) })
     add(text("backup", "WebDAV", "WebDAV password", "App password", "Not set", secret = true, get = { it.webdavPassword }) { copy(webdavPassword = it) })
-    // Listen together
-    add(link("together", "Resonance", "Open Resonance", "Host a protected room or join one", "together", "friends room sync party listen together"))
-    add(toggle("together", "Resonance", "Tell me about join requests", get = { it.togetherNotify }) { copy(togetherNotify = it) })
-    add(text("together", "Server", "Sync server", "wss://…/ws", "Default", keywords = "metroserver relay", get = { it.togetherServer }) {
-        copy(togetherServer = it.ifBlank { Settings().togetherServer })
+    // Resonance
+    add(link("together", "Resonance", "Open Resonance", "Your community, rooms and friends", "together", "friends room sync party listen together space"))
+    add(link("together", "Resonance", "Leaderboard", "Who listens, chats and hosts the most", "community/board", "rank top"))
+    add(link("together", "Resonance", "Profile, privacy and security", "Password, two-step sign-in, devices, cloud backup", "community/account", "account 2fa sessions backup delete"))
+    add(link("together", "Resonance", "Server status", "Providers, keys and live limits (owner)", "community/status", "api keys tokens quota cloudflare"))
+    add(text("together", "Server", "Cadence server address", "https://your-cadence-server.example.com", "Built-in default", keywords = "resonance url", get = { it.resonanceUrl }) { value ->
+        val checked = if (value.isBlank()) "" else runCatching { com.cadentelite.cadence.resonance.serverBase(value) }.getOrDefault(resonanceUrl)
+        copy(extra = extra.copy(resonanceUrl = checked))
     })
-    add(text("together", "Server", "Resonance hub (search and chat)", "https://your-hub.example.com", "Not set. See server/README.md", keywords = "public rooms directory", get = { it.resonanceDirectory }) { copy(resonanceDirectory = it) })
 
     // Scrobbling
     add(text("integrations", "ListenBrainz", "ListenBrainz token", "From listenbrainz.org settings", "Off", secret = true, keywords = "scrobble", get = { it.listenBrainzToken }) { copy(listenBrainzToken = it) })
@@ -361,6 +367,8 @@ val settingsEntries: List<Entry> = buildList {
     add(own("account", "Account", "Account", "sign in google youtube sync likes library login") { s, u -> AccountPage(s, u) })
     add(toggle("updates", "Automatic", "Check when Cadence opens", keywords = "update release", get = { it.updateAutoCheck }) { copy(updateAutoCheck = it) })
     add(toggle("updates", "Automatic", "Include pre-releases", keywords = "update beta", get = { it.updatePrerelease }) { copy(updatePrerelease = it) })
-    add(text("updates", "Source", "Release repository", "owner/name", "Default", keywords = "update github", get = { it.updateRepo }) { copy(updateRepo = it.ifBlank { Settings().updateRepo }) })
+    add(block("updates", "Source", "Release repository", "update github locked") { _, _ ->
+        ClickRow(com.cadentelite.cadence.data.RELEASE_REPO, "Locked. Updates only come from the official Cadence repository.", chevron = false) {}
+    })
     add(block("updates", "This version", "Check for updates", "update install download release version") { _, _ -> UpdatePanel() })
 }
