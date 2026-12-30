@@ -20,6 +20,7 @@ class SpaceProcessor : BaseAudioProcessor() {
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val output = replaceOutputBuffer(inputBuffer.remaining())
+        AudioLevels.measure(inputBuffer, inputAudioFormat.sampleRate)
         if (engine.params.neutral) {
             output.put(inputBuffer)
             output.flip()

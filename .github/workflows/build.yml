@@ -60,7 +60,7 @@ jobs:
           CADENCE_KEY_ALIAS: ${{ secrets.CADENCE_KEY_ALIAS }}
           CADENCE_KEY_PASSWORD: ${{ secrets.CADENCE_KEY_PASSWORD }}
         run: |
-          export CADENCE_VERSION_CODE=$((600 + GITHUB_RUN_NUMBER))
+          export CADENCE_VERSION_CODE=$((700 + GITHUB_RUN_NUMBER))
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export CADENCE_VERSION_NAME="$GITHUB_REF_NAME"; fi
           gradle assembleRelease --stacktrace
           mkdir -p dist-apk

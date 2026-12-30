@@ -429,7 +429,12 @@ private fun FullPlayer(state: PlayerState, track: Track, settled: Boolean) {
                         label = "panel",
                     ) { current ->
                         when (current) {
-                            Panel.ART -> ArtworkStage(state, track, immersive)
+                            Panel.ART -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                if (settings.videoMode && track.isVideo && canHaveVideo(track)) {
+                                    MusicVideo(track, state.isPlaying, Modifier.fillMaxWidth().padding(vertical = 8.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
+                                } else ArtworkStage(state, track, immersive)
+                                if (canHaveVideo(track)) VideoSwitch(track, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
+                            }
                             Panel.LYRICS -> LyricsPanel(track)
                             Panel.QUEUE -> QueuePanel(state)
                         }

@@ -40,14 +40,17 @@ class Providers(private val http: OkHttpClient, private val settings: () -> Sett
     }
 
     suspend fun search(source: MusicSource, query: String): List<Track> = withContext(Dispatchers.IO) {
-        when (source) {
+        val found = when (source) {
             MusicSource.JIOSAAVN -> saavn(query)
             MusicSource.AUDIUS -> audius(query)
             MusicSource.ARCHIVE -> archive(query)
             MusicSource.RADIO -> radio(query)
             MusicSource.SUBSONIC -> subsonic(query)
+            MusicSource.DEEZER, MusicSource.APPLE, MusicSource.SPOTIFY, MusicSource.QQ, MusicSource.KUGOU ->
+                com.cadentelite.cadence.discover.Catalog(http, settings).search(source, query)
             else -> OtherSources.search(source, query)
         }
+        if (source == MusicSource.RADIO || source == MusicSource.ARCHIVE) found else Matcher.rank(query, found)
     }
 
     suspend fun stream(id: String, high: Boolean): AudioStream = withContext(Dispatchers.IO) {

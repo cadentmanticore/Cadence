@@ -16,6 +16,7 @@ class WidgetActions : BroadcastReceiver() {
                 "prev" -> graph.player.previous()
                 "next" -> graph.player.next()
                 "toggle" -> graph.player.toggle()
+                "shuffle" -> graph.player.toggleShuffle()
                 "like" -> graph.player.state.value.track?.let { graph.library.toggleLike(it) }
             }
             graph.player.connect()

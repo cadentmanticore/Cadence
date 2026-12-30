@@ -41,7 +41,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import coil.compose.AsyncImage
 import com.cadentelite.cadence.R
 import com.cadentelite.cadence.settings.AppBackground
-import com.cadentelite.cadence.settings.Effect
 import kotlinx.coroutines.delay
 import java.util.Calendar
 import kotlin.math.PI
@@ -132,54 +131,6 @@ internal fun DrawScope.sky(t: Float, hour: Float, weather: Weather, points: List
     if (weather.snow) points.forEach {
         val y = wrap(it.y + t * 0.06f * it.speed) * size.height
         drawCircle(Color.White.copy(alpha = 0.85f), 3f + it.size * 6f, Offset(it.x * size.width + sin(t + it.phase) * 24f, y))
-    }
-}
-
-/** A light particle layer that can sit over anything without catching touches. */
-@Composable
-fun Particles(effect: Effect, amount: Float) {
-    if (effect == Effect.NONE) return
-    val time = rememberSceneTime(true)
-    val points = remember(effect, amount) { dots((20 + 90 * amount).toInt(), effect.ordinal * 31) }
-    Canvas(Modifier.fillMaxSize()) {
-        val t = time.value
-        points.forEach { d ->
-            val sway = sin(t * d.speed + d.phase)
-            fun falling(speed: Float) = Offset(d.x * size.width + sway * 30f, wrap(d.y + t * speed * d.speed) * size.height)
-            when (effect) {
-                Effect.SNOW -> drawCircle(Color.White.copy(alpha = 0.7f), 2f + d.size * 6f, falling(0.05f))
-                Effect.RAIN -> {
-                    val at = Offset(d.x * size.width, wrap(d.y + t * (0.8f + d.speed * 0.5f)) * size.height)
-                    drawLine(Color(0xFFBFDFFF).copy(alpha = 0.35f), at, at + Offset(-6f, 32f), 2f)
-                }
-                Effect.PETALS -> {
-                    val at = falling(0.045f)
-                    val w = 8f + d.size * 14f
-                    drawOval(Color(0xFFFFC1D9).copy(alpha = 0.75f), at, Size(w * (0.4f + 0.6f * kotlin.math.abs(sway)), w * 0.62f))
-                }
-                Effect.FIREFLIES -> {
-                    val at = Offset(
-                        d.x * size.width + sin(t * 0.3f * d.speed + d.phase) * 60f,
-                        (0.45f + d.y * 0.55f) * size.height + cos(t * 0.4f * d.speed + d.phase) * 50f,
-                    )
-                    val glow = 0.5f + 0.5f * sin(t * 2f * d.speed + d.phase)
-                    drawCircle(Color(0xFFE8FF8A).copy(alpha = 0.18f * glow), 16f, at)
-                    drawCircle(Color(0xFFF4FFB8).copy(alpha = glow), 3f, at)
-                }
-                Effect.STARS -> {
-                    val glow = (0.5f + 0.5f * sin(t * 1.8f * d.speed + d.phase)).let { it * it * it }
-                    val at = Offset(d.x * size.width, d.y * size.height)
-                    val r = 4f + d.size * 10f
-                    drawLine(Color.White.copy(alpha = glow), at - Offset(r, 0f), at + Offset(r, 0f), 2f)
-                    drawLine(Color.White.copy(alpha = glow), at - Offset(0f, r), at + Offset(0f, r), 2f)
-                }
-                Effect.BUBBLES -> {
-                    val at = Offset(d.x * size.width + sway * 24f, (1f - wrap(d.y + t * 0.04f * d.speed)) * size.height)
-                    drawCircle(Color.White.copy(alpha = 0.3f), 6f + d.size * 22f, at, style = Stroke(2f))
-                }
-                Effect.NONE -> Unit
-            }
-        }
     }
 }
 

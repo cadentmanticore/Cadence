@@ -9,17 +9,10 @@ import android.provider.MediaStore
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
@@ -85,17 +77,7 @@ class MainActivity : FragmentActivity() {
                 }
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
                     when {
-                        locked -> {
-                            LaunchedEffect(Unit) { unlock() }
-                            Column(
-                                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Icon(Icons.Rounded.Lock, null)
-                                Text("Cadence is locked", Modifier.padding(16.dp))
-                                Button(onClick = ::unlock) { Text("Unlock") }
-                            }
-                        }
+                        locked -> com.cadentelite.cadence.security.LockScreen(this@MainActivity, settings) { locked = false }
                         !settings.onboarded -> Onboarding(graph)
                         else -> AppRoot(graph)
                     }
@@ -104,26 +86,11 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun unlock() {
-        val prompt = BiometricPrompt(
-            this, ContextCompat.getMainExecutor(this),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    locked = false
-                }
-
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    // No screen lock on the phone any more: don't trap the user.
-                    if (errorCode == BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL) locked = false
-                }
-            },
-        )
-        prompt.authenticate(
-            BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Unlock Cadence")
-                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                .build(),
-        )
+    @Deprecated("Fallback for phones whose fingerprint prompt fails")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == com.cadentelite.cadence.security.AppLock.REQUEST && resultCode == RESULT_OK) locked = false
     }
 
     override fun onStop() {
@@ -133,7 +100,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (graph.settings.value.appLock && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 30_000) locked = true
+        val s = graph.settings.value
+        if (s.appLock && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt >= s.lockAfterSeconds * 1000L) locked = true
     }
 
     override fun onNewIntent(intent: Intent) {

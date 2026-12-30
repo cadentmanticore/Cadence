@@ -26,22 +26,63 @@ import kotlinx.serialization.json.Json
 @Serializable enum class SwipeAction(val label: String) { QUEUE("Add to queue"), PLAY_NEXT("Play next"), LIKE("Like"), DOWNLOAD("Download"), NONE("Nothing") }
 @Serializable enum class Quality(val label: String) { AUTO("Auto (by network)"), HIGH("High"), LOW("Data saver") }
 @Serializable enum class Tab(val label: String) { HOME("Home"), SEARCH("Search"), LIBRARY("Library"), STATS("Stats") }
-@Serializable enum class HomeSection(val label: String) { MOODS("Mood chips"), QUICK("Jump back in"), MIX("Your heavy rotation"), DISCOVER("Online shelves") }
+@Serializable enum class HomeSection(val label: String) {
+    MOODS("Mood chips"), QUICK("Jump back in"), MIX("Your heavy rotation"), DISCOVER("Online shelves"),
+    HERO("Resume hero card"), PICKS("Quick picks"), KEEP("Keep listening"), MADE("Made for you"), SIMILAR("Similar to what you play"),
+    CHARTS("Trending charts"), RELEASES("New releases"), ARTISTS("Your artists"), FORGOTTEN("Forgotten favourites"),
+    PLAYLISTS("Your playlists"), STATS("Your week")
+}
+val defaultHomeSections = listOf(
+    HomeSection.MOODS, HomeSection.HERO, HomeSection.PICKS, HomeSection.KEEP, HomeSection.QUICK, HomeSection.MADE,
+    HomeSection.CHARTS, HomeSection.SIMILAR, HomeSection.FORGOTTEN, HomeSection.MIX, HomeSection.ARTISTS,
+    HomeSection.RELEASES, HomeSection.PLAYLISTS, HomeSection.STATS, HomeSection.DISCOVER,
+)
+@Serializable enum class HomeLogo(val label: String) { BOTH("Logo and name"), MARK("Logo only"), WORDMARK("Name only"), NONE("Hidden") }
+@Serializable enum class ChartSource(val label: String) { APPLE("Apple Music"), DEEZER("Deezer") }
+@Serializable enum class LockMethod(val label: String) { SYSTEM("Fingerprint / phone lock"), PIN("Cadence PIN") }
+@Serializable enum class FullLyricsBackdrop(val label: String) { ART("Blurred artwork"), GRADIENT("Colour gradient"), BLACK("True black") }
+@Serializable enum class AodVariant(val label: String) {
+    CUSTOM("My layout"), MINIMAL("Minimal"), NOW_PLAYING("Now playing"), LYRIC_STAGE("Lyric stage"), NIGHTSTAND("Nightstand"), POSTER("Poster"), VINYL("Turntable")
+}
+@Serializable enum class WidgetPart(val label: String) { ART("Artwork"), TITLE("Title"), ARTIST("Artist"), PLAY("Play / pause"), PREVIOUS("Previous"), NEXT("Next"), LIKE("Like"), PROGRESS("Progress"), CLOCK("Clock"), DATE("Date"), LOGO("Cadence logo"), TEXT("Your text"), SEARCH("Search"), SHUFFLE("Shuffle"), BARS("Music bars") }
+@Serializable enum class WidgetFill(val label: String) { ARTWORK("Blurred artwork"), PALETTE("Artwork colours"), SOLID("Solid colour"), GRADIENT("Two colours"), CLEAR("Transparent") }
+/** x, y are the centre and size the height, all as fractions of the widget. */
+@Serializable data class WidgetElement(val part: WidgetPart, val x: Float = 0.5f, val y: Float = 0.5f, val size: Float = 0.2f)
+@Serializable data class CustomWidget(
+    val id: String,
+    val name: String,
+    val fill: WidgetFill = WidgetFill.PALETTE,
+    val color: Long = 0xFF15161C,
+    val color2: Long = 0xFF5B3FD1,
+    val ink: Long = 0xFFFFFFFF,
+    val accent: Long = 0xFF9DB4FF,
+    val corner: Float = 0.18f,
+    val opacity: Float = 1f,
+    val dim: Float = 0.35f,
+    val text: String = "Cadence",
+    val elements: List<WidgetElement> = listOf(
+        WidgetElement(WidgetPart.ART, 0.2f, 0.5f, 0.76f), WidgetElement(WidgetPart.TITLE, 0.68f, 0.24f, 0.16f),
+        WidgetElement(WidgetPart.ARTIST, 0.68f, 0.43f, 0.12f), WidgetElement(WidgetPart.PREVIOUS, 0.52f, 0.73f, 0.24f),
+        WidgetElement(WidgetPart.PLAY, 0.68f, 0.73f, 0.32f), WidgetElement(WidgetPart.NEXT, 0.84f, 0.73f, 0.24f),
+    ),
+)
 
 @Serializable enum class AppBackground(val label: String) {
     OFF("Off"), SOLID("Solid color"), SKY("Live weather"), ARTWORK("Current artwork"), VIDEO("Song video"), CUSTOM("My image, GIF or video"),
     MESH("Artwork colour flow"), DAYLIGHT("Time-of-day light"), PULSE("Playback pulse")
 }
-@Serializable enum class Effect(val label: String) { NONE("None"), SNOW("Snow"), RAIN("Rain"), PETALS("Petals"), FIREFLIES("Fireflies"), STARS("Twinkles"), BUBBLES("Bubbles") }
+@Serializable enum class Effect(val label: String) {
+    NONE("Off"), HORIZON("Sound horizon"), AURORA("Artwork aurora"), PULSE("Bass pulse"), RIBBONS("Melody ribbons"), EDGE("Edge glow"), PROGRESS("Song journey")
+}
 @Serializable enum class Transition(val label: String) { SLIDE("Slide"), FADE("Fade"), ZOOM("Zoom"), RISE("Rise"), NONE("None") }
 @Serializable enum class LyricsSource(val label: String) {
-    BETTERLYRICS("BetterLyrics"), LIMUSIC("Limusic"), LRCRED("lrc.red"), LRCLIB("LRCLIB"), LYRICSPLUS("LyricsPlus"),
+    BETTERLYRICS("BetterLyrics"), LIMUSIC("Limusic"), LRCRED("lrc.red"), LRCLIB("LRCLIB"), LYRICSPLUS("LyricsPlus / YouLy+"), MUSIXMATCH("Musixmatch (your key)"), DEEZER("Deezer Lyrics"),
     BINIMUM("Binimum"), APPLE("Apple Music (Paxsenix)"), UNISON("Unison"), SIMPMUSIC("SimpMusic"), KUGOU("KuGou"),
     NETEASE("NetEase"), QQMUSIC("QQ Music"), YOUTUBE("YouTube Music"), LYRICSOVH("Lyrics.ovh")
 }
 @Serializable enum class MusicSource(val label: String) {
     YOUTUBE("YouTube Music"), JIOSAAVN("JioSaavn 320"), SOUNDCLOUD("SoundCloud"), BANDCAMP("Bandcamp"),
-    AUDIUS("Audius"), ARCHIVE("Archive lossless"), RADIO("Live radio"), SUBSONIC("My server")
+    AUDIUS("Audius"), DEEZER("Deezer catalogue"), APPLE("Apple catalogue"), SPOTIFY("Spotify catalogue"), QQ("QQ Music"), KUGOU("KuGou"), ARCHIVE("Archive lossless"), RADIO("Live radio"), SUBSONIC("My server")
 }
 @Serializable enum class AiProvider(val label: String, val endpoint: String, val model: String) {
     OPENAI("OpenAI", "https://api.openai.com/v1/chat/completions", "gpt-4o-mini"),
@@ -65,7 +106,7 @@ import kotlinx.serialization.json.Json
 @Serializable enum class LyricsColor(val label: String) { ACCENT("Accent"), WHITE("Pure"), GRADIENT("Gradient") }
 @Serializable enum class NerdField(val label: String) { CODEC("Codec"), BITRATE("Bitrate"), SAMPLE_RATE("Sample rate"), CHANNELS("Channels"), BUFFER("Buffer"), SOURCE("Source"), GAIN("Applied gain"), SESSION("Audio session"), DEVICE("Output device") }
 @Serializable enum class PlayerBlock(val label: String) { HEADER("Top bar"), ART("Artwork"), TITLE("Title and like"), PROGRESS("Progress"), CONTROLS("Transport controls"), ACTIONS("Action row") }
-@Serializable enum class AutoTab(val label: String) { HOME("Home"), LIKED("Liked"), LIBRARY("Library"), DISCOVER("Discover") }
+@Serializable enum class AutoTab(val label: String) { FOR_YOU("For you"), HOME("Home"), LIKED("Liked"), LIBRARY("Library"), DISCOVER("Discover") }
 @Serializable enum class WidgetTheme(val label: String) { ARTWORK("From artwork"), DARK("Dark"), LIGHT("Light"), ACCENT("Accent"), GLASS("Glass"), BLACK("Black") }
 @Serializable enum class AodKind(val label: String) { CLOCK("Clock"), DATE("Date"), ART("Artwork"), TITLE("Song title"), ARTIST("Artist"), LYRIC("Live lyric"), PROGRESS("Progress"), CONTROLS("Controls"), BATTERY("Battery"), BARS("Music bars"), NEXT("Up next"), TEXT("Your text") }
 @Serializable enum class AodClock(val label: String) { BOLD("Bold"), THIN("Thin"), STACKED("Stacked"), ANALOG("Analog"), WORDS("In words"), OUTLINE("Outline") }
@@ -100,6 +141,73 @@ data class CustomTheme(
 @Serializable enum class Reverb(val label: String) { OFF("Off"), SMALL_ROOM("Small room"), MEDIUM_ROOM("Room"), LARGE_ROOM("Large room"), MEDIUM_HALL("Hall"), LARGE_HALL("Concert hall"), PLATE("Plate") }
 @Serializable enum class NotificationButton(val label: String) { REPEAT("Repeat"), SHUFFLE("Shuffle"), LIKE("Like") }
 
+/** Newer preferences, grouped because one class can't take more than 255 constructor arguments. */
+@Serializable
+data class Extra(
+    val homeLogo: HomeLogo = HomeLogo.BOTH,
+    val homeGreeting: Boolean = true,
+    val quickPickRows: Int = 4,
+    val chartSource: ChartSource = ChartSource.APPLE,
+    val chartCount: Int = 20,
+    val similarShelves: Int = 2,
+    val sectionSpacing: Float = 8f,
+    val matchStrictness: Float = 0.45f,
+    val spotifyClientId: String = "",
+    val spotifyClientSecret: String = "",
+    val musixmatchKey: String = "",
+    val lockMethod: LockMethod = LockMethod.SYSTEM,
+    val pinHash: String = "",
+    val lockAfterSeconds: Int = 30,
+    val videoMode: Boolean = false,
+    val videoQuality: Int = 480,
+    val videoFill: Boolean = false,
+    val headingFontSeparate: Boolean = false,
+    val headingFont: AppFont = AppFont.OUTFIT,
+    val headingScale: Float = 1f,
+    val headingWeight: Int = 800,
+    val letterSpacing: Float = 0f,
+    val lineHeightScale: Float = 1f,
+    val uppercaseSections: Boolean = false,
+    val lyricsFontSeparate: Boolean = false,
+    val lyricsFont: AppFont = AppFont.OUTFIT,
+    val fullLyricsLogo: Boolean = true,
+    val fullLyricsControls: Boolean = true,
+    val fullLyricsKeepAwake: Boolean = true,
+    val fullLyricsBackdrop: FullLyricsBackdrop = FullLyricsBackdrop.ART,
+    val effectSpeed: Float = 1f,
+    val effectReactivity: Float = 1f,
+    val studioEq: Boolean = false,
+    val studioBands: List<Float> = List(10) { 0f },
+    val studioQ: Float = 1.2f,
+    val bassShelfDb: Float = 0f,
+    val trebleShelfDb: Float = 0f,
+    val compressor: Float = 0f,
+    val vocalReduce: Float = 0f,
+    val aodVariant: AodVariant = AodVariant.CUSTOM,
+    val aodAutoCharging: Boolean = false,
+    val aodNightDim: Boolean = true,
+    val aodNightFrom: Int = 23,
+    val aodNightTo: Int = 6,
+    val resonanceUrl: String = "",
+    val resonanceToken: String = "",
+    val resonanceUser: String = "",
+    val resonanceName: String = "",
+    val resonanceShareActivity: Boolean = true,
+    val resonanceToleranceMs: Int = 1500,
+    val resonanceGuestsControl: Boolean = false,
+    val discordWebhook: String = "",
+    val discordWebhookOn: Boolean = false,
+    val backupFolder: String = "",
+    val backupEveryHours: Int = 24,
+    val lastFolderBackup: Long = 0,
+    val autoListLimit: Int = 50,
+    val autoSpeedButton: Boolean = false,
+    val autoSleepButton: Boolean = false,
+    val customWidgets: List<CustomWidget> = emptyList(),
+    val stallGuard: Boolean = true,
+    val stallSeconds: Int = 12,
+)
+
 @Serializable
 data class Settings(
     // Appearance
@@ -118,7 +226,18 @@ data class Settings(
     val navLabels: Boolean = true,
     val tabs: List<Tab> = listOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARY, Tab.STATS),
     val startTab: Tab = Tab.HOME,
-    val homeSections: List<HomeSection> = HomeSection.entries,
+    val homeSections: List<HomeSection> = defaultHomeSections,
+    // App lock
+    // Music video
+    // Typography
+    // Full screen lyrics
+    // Visual effects
+    // Studio EQ and dynamics (software, identical on every phone)
+    // AOD behaviour
+    // Resonance account
+    // Sharing and backup
+    // Android Auto extras
+    // Custom widgets
     val greetingName: String = "",
     val gridCards: Float = 148f,
     val compactRows: Boolean = false,
@@ -294,7 +413,7 @@ data class Settings(
     val lyricsGlow: Float = 0.6f,
     val lyricsLeadMs: Int = 150,
     // Sound
-    val stableVolume: Boolean = false,
+    val stableVolume: Boolean = true,
     val stableStrength: Float = 0.5f,
     val hissReduction: Float = 0f,
     val clarity: Float = 0f,
@@ -346,7 +465,71 @@ data class Settings(
     // Resonance
     val resonanceDirectory: String = "",
     val guestId: String = "",
-)
+    val extra: Extra = Extra(),
+) {
+    val homeLogo: HomeLogo get() = extra.homeLogo
+    val homeGreeting: Boolean get() = extra.homeGreeting
+    val quickPickRows: Int get() = extra.quickPickRows
+    val chartSource: ChartSource get() = extra.chartSource
+    val chartCount: Int get() = extra.chartCount
+    val similarShelves: Int get() = extra.similarShelves
+    val sectionSpacing: Float get() = extra.sectionSpacing
+    val matchStrictness: Float get() = extra.matchStrictness
+    val spotifyClientId: String get() = extra.spotifyClientId
+    val spotifyClientSecret: String get() = extra.spotifyClientSecret
+    val musixmatchKey: String get() = extra.musixmatchKey
+    val lockMethod: LockMethod get() = extra.lockMethod
+    val pinHash: String get() = extra.pinHash
+    val lockAfterSeconds: Int get() = extra.lockAfterSeconds
+    val videoMode: Boolean get() = extra.videoMode
+    val videoQuality: Int get() = extra.videoQuality
+    val videoFill: Boolean get() = extra.videoFill
+    val headingFontSeparate: Boolean get() = extra.headingFontSeparate
+    val headingFont: AppFont get() = extra.headingFont
+    val headingScale: Float get() = extra.headingScale
+    val headingWeight: Int get() = extra.headingWeight
+    val letterSpacing: Float get() = extra.letterSpacing
+    val lineHeightScale: Float get() = extra.lineHeightScale
+    val uppercaseSections: Boolean get() = extra.uppercaseSections
+    val lyricsFontSeparate: Boolean get() = extra.lyricsFontSeparate
+    val lyricsFont: AppFont get() = extra.lyricsFont
+    val fullLyricsLogo: Boolean get() = extra.fullLyricsLogo
+    val fullLyricsControls: Boolean get() = extra.fullLyricsControls
+    val fullLyricsKeepAwake: Boolean get() = extra.fullLyricsKeepAwake
+    val fullLyricsBackdrop: FullLyricsBackdrop get() = extra.fullLyricsBackdrop
+    val effectSpeed: Float get() = extra.effectSpeed
+    val effectReactivity: Float get() = extra.effectReactivity
+    val studioEq: Boolean get() = extra.studioEq
+    val studioBands: List<Float> get() = extra.studioBands
+    val studioQ: Float get() = extra.studioQ
+    val bassShelfDb: Float get() = extra.bassShelfDb
+    val trebleShelfDb: Float get() = extra.trebleShelfDb
+    val compressor: Float get() = extra.compressor
+    val vocalReduce: Float get() = extra.vocalReduce
+    val aodVariant: AodVariant get() = extra.aodVariant
+    val aodAutoCharging: Boolean get() = extra.aodAutoCharging
+    val aodNightDim: Boolean get() = extra.aodNightDim
+    val aodNightFrom: Int get() = extra.aodNightFrom
+    val aodNightTo: Int get() = extra.aodNightTo
+    val resonanceUrl: String get() = extra.resonanceUrl
+    val resonanceToken: String get() = extra.resonanceToken
+    val resonanceUser: String get() = extra.resonanceUser
+    val resonanceName: String get() = extra.resonanceName
+    val resonanceShareActivity: Boolean get() = extra.resonanceShareActivity
+    val resonanceToleranceMs: Int get() = extra.resonanceToleranceMs
+    val resonanceGuestsControl: Boolean get() = extra.resonanceGuestsControl
+    val discordWebhook: String get() = extra.discordWebhook
+    val discordWebhookOn: Boolean get() = extra.discordWebhookOn
+    val backupFolder: String get() = extra.backupFolder
+    val backupEveryHours: Int get() = extra.backupEveryHours
+    val lastFolderBackup: Long get() = extra.lastFolderBackup
+    val autoListLimit: Int get() = extra.autoListLimit
+    val autoSpeedButton: Boolean get() = extra.autoSpeedButton
+    val autoSleepButton: Boolean get() = extra.autoSleepButton
+    val customWidgets: List<CustomWidget> get() = extra.customWidgets
+    val stallGuard: Boolean get() = extra.stallGuard
+    val stallSeconds: Int get() = extra.stallSeconds
+}
 
 private val Context.store by preferencesDataStore("cadence_settings")
 
@@ -366,7 +549,14 @@ class SettingsStore(private val context: Context, private val scope: CoroutineSc
 
     /** Settings written by older releases gain the lyrics providers added since. */
     private fun migrate(s: Settings): Settings =
-        if (s.schema >= 600) s else s.copy(schema = 600, lyricsSources = (s.lyricsSources + LyricsSource.entries).distinct())
+        if (s.schema >= 700) s else s.copy(
+            schema = 700,
+            lyricsSources = (s.lyricsSources + LyricsSource.entries).distinct(),
+            // Older installs get the fix for songs stuck on loading, and the new home layout.
+            stableVolume = true,
+            autoTabs = (listOf(AutoTab.FOR_YOU) + s.autoTabs).distinct().take(4),
+            homeSections = defaultHomeSections,
+        )
 
     fun encode(s: Settings): String = json.encodeToString(Settings.serializer(), s)
 

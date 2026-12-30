@@ -76,6 +76,10 @@ private const val CMD_SHUFFLE = "cadence.shuffle"
 private const val CMD_REPEAT = "cadence.repeat"
 private const val CMD_RADIO = "cadence.radio"
 const val CMD_DISMISS = "cadence.dismiss"
+private const val CMD_SPEED = "cadence.speed"
+private const val CMD_SLEEP = "cadence.sleep"
+private const val FOR_YOU = "foryou"
+private const val CHART = "chart"
 private const val CMD_BACK = "cadence.back"
 private const val CMD_FORWARD = "cadence.forward"
 private val carPackages = setOf("com.google.android.projection.gearhead", "com.google.android.apps.automotive.templates.host", "com.android.car.media")
@@ -255,9 +259,15 @@ class PlaybackService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             flushPlay()
             retries = 0
+            stallKicks = 0
+            stalledSince = 0L
             if (mediaItem == null) endFade()
             val track = mediaItem?.toTrack()
             playingId = track?.id
+            if (track != null) {
+                graph.resonance.publishNowPlaying(track)
+                com.cadentelite.cadence.data.DiscordShare.nowPlaying(graph, track)
+            }
             startedAt = System.currentTimeMillis()
             segments = emptyList()
             segmentJob?.cancel()
@@ -333,6 +343,7 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
             if (settings.nerdStats) publishStats()
+            watchdog(settings)
             var fadeGain = 1f
             if (player.isPlaying) {
                 listenedMs += if (fading) 50 else 250
@@ -360,6 +371,60 @@ class PlaybackService : MediaLibraryService() {
                 if (mix >= 1f || !player.playWhenReady) endFade()
             }
             player.volume = (normalizeGain * fadeGain * sleepGain).coerceIn(0f, 1f)
+        }
+    }
+
+    private var stalledSince = 0L
+    private var stalledAt = -1L
+    private var stalledBuffer = 0L
+    private var stallKicks = 0
+
+    /**
+     * Rescues a song that sits loading (or claims to play while the position never moves).
+     * First it flushes the audio path, then resolves a fresh link by another route, then moves on.
+     */
+    private fun watchdog(settings: com.cadentelite.cadence.settings.Settings) {
+        val state = player.playbackState
+        val wants = player.playWhenReady && player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        val position = player.currentPosition
+        val waiting = wants && (state == Player.STATE_BUFFERING || (state == Player.STATE_READY && position == stalledAt))
+        stalledAt = position
+        // Data still arriving means a slow network, not a stuck song.
+        val buffered = player.bufferedPosition
+        val arriving = state == Player.STATE_BUFFERING && buffered > stalledBuffer
+        stalledBuffer = buffered
+        if (arriving) stalledSince = 0L
+        if (!waiting || !settings.stallGuard) {
+            stalledSince = 0L
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (stalledSince == 0L) stalledSince = now
+        val limit = if (state == Player.STATE_READY) 4_000L else settings.stallSeconds.coerceIn(6, 40) * 1000L
+        if (now - stalledSince < limit) return
+        stalledSince = 0L
+        val track = player.currentMediaItem?.toTrack() ?: return
+        stallKicks++
+        when {
+            state == Player.STATE_READY && stallKicks == 1 -> player.seekTo(position)
+            stallKicks <= 3 -> {
+                if (!track.isLocal) {
+                    graph.streams.invalidate(track.id)
+                    runCatching {
+                        graph.mediaCache.removeResource("${track.id}|high")
+                        graph.mediaCache.removeResource("${track.id}|low")
+                    }
+                }
+                player.stop()
+                player.prepare()
+                player.seekTo(position)
+                player.play()
+            }
+            player.hasNextMediaItem() -> {
+                stallKicks = 0
+                player.seekToNextMediaItem()
+                player.prepare()
+            }
         }
     }
 
@@ -568,9 +633,13 @@ class PlaybackService : MediaLibraryService() {
                         CMD_REPEAT,
                     )
                 }
-            } + (if (s.autoRadioButton) listOf(radio) else emptyList()) + seek,
+            } + (if (s.autoRadioButton) listOf(radio) else emptyList()) + seek +
+                (if (s.autoSpeedButton) listOf(button("Speed ${s.speed}×", R.drawable.ic_next, CMD_SPEED)) else emptyList()) +
+                (if (s.autoSleepButton) listOf(button("Sleep timer", R.drawable.ic_stat, CMD_SLEEP)) else emptyList()),
         )
     }
+
+    private var sleepStep = 15
 
     private fun updateButtons() {
         session.setCustomLayout(buttons())
@@ -637,6 +706,7 @@ class PlaybackService : MediaLibraryService() {
             parentId == ROOT -> graph.settings.value.let { st ->
                 st.autoTabs.ifEmpty { listOf(AutoTab.HOME) }.map {
                     when (it) {
+                        AutoTab.FOR_YOU -> folder(FOR_YOU, "For you", art = icon(R.drawable.ic_radio), grid = true)
                         AutoTab.HOME -> folder(HOME, "Home", art = icon(R.drawable.ic_play))
                         AutoTab.LIKED -> folder(LIKED, "Liked", art = icon(R.drawable.ic_heart_filled))
                         AutoTab.LIBRARY -> folder(LIBRARY, "Library", art = icon(R.drawable.ic_repeat))
@@ -650,6 +720,15 @@ class PlaybackService : MediaLibraryService() {
                 val top = tracksFor(MOST).take(count).map { card(SongItem(it), MOST, "Your heavy rotation")!! }
                 (recent + top).ifEmpty { shelves().firstOrNull()?.items?.mapNotNull { card(it, "shelf:0") }.orEmpty() }
             }
+            parentId == FOR_YOU -> {
+                val since = System.currentTimeMillis() - 60L * 86_400_000
+                val mixes = dao.topArtists(since).first().take(6).map {
+                    folder("mix:${it.artist}", "${it.artist} mix", "Made for you", it.art?.let(Uri::parse), "Your mixes")
+                }
+                val picks = tracksFor(FOR_YOU).take(12).map { card(SongItem(it), FOR_YOU, "Quick picks")!! }
+                mixes + picks + folder(CHART, "Trending now", "Charts", icon(R.drawable.ic_play), "Discover") +
+                    folder("forgotten", "Forgotten favourites", "Songs you haven't played lately", icon(R.drawable.ic_heart), "Discover")
+            }
             parentId == LIBRARY -> listOf(
                 folder(PLAYLISTS, "Playlists"), folder(RECENT, "Recently played"), folder(MOST, "Most played"),
                 folder(DOWNLOADS, "Offline"), folder(PHONE, "On phone"),
@@ -661,7 +740,7 @@ class PlaybackService : MediaLibraryService() {
             parentId.startsWith("shelf:") ->
                 shelves().getOrNull(parentId.removePrefix("shelf:").toIntOrNull() ?: -1)?.items?.mapNotNull { card(it, parentId) }.orEmpty()
             else -> {
-                val songs = tracksFor(parentId).map { it.toMediaItem("$parentId|${it.id}") }
+                val songs = tracksFor(parentId).take(graph.settings.value.autoListLimit).map { it.toMediaItem("$parentId|${it.id}") }
                 if (songs.size > 1 && graph.settings.value.autoShuffleRow) listOf(shuffleRow(parentId)) + songs else songs
             }
         }
@@ -680,6 +759,20 @@ class PlaybackService : MediaLibraryService() {
         return when {
             parent == RECENT -> dao.recent(50).first().map { it.toTrack() }
             parent == LIKED -> graph.library.likedTracks()
+            parent == FOR_YOU -> opened[parent] ?: run {
+                val seed = dao.recent(20).first().map { it.toTrack() }.firstOrNull { !it.isLocal && ':' !in it.id }
+                val related = seed?.let { runCatching { graph.music.radio(it.id) }.getOrNull() }.orEmpty()
+                related.ifEmpty { runCatching { graph.catalog.charts(graph.settings.value.chartSource, 30) }.getOrDefault(emptyList()) }
+                    .also { if (it.isNotEmpty()) opened[parent] = it }
+            }
+            parent == CHART -> opened[parent] ?: runCatching { graph.catalog.charts(graph.settings.value.chartSource, 50) }
+                .getOrDefault(emptyList()).also { if (it.isNotEmpty()) opened[parent] = it }
+            parent == "forgotten" -> {
+                val cutoff = System.currentTimeMillis() - 14L * 86_400_000
+                dao.liked().first().filter { it.lastPlayed < cutoff }.map { it.toTrack() }
+            }
+            parent.startsWith("mix:") -> opened[parent] ?: searchSongs(parent.removePrefix("mix:"))
+                .also { if (it.isNotEmpty()) opened[parent] = it }
             parent == DOWNLOADS -> dao.downloads().first().map { it.toTrack() }
             parent == PHONE -> {
                 if (graph.library.local.value.isEmpty()) graph.library.scanLocal()
@@ -699,6 +792,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun searchSongs(query: String): List<Track> {
+        val spoken = query.lowercase()
+        // Common things people say in the car.
+        if (listOf("my likes", "liked songs", "my favourites", "my favorites").any { it in spoken }) return graph.library.likedTracks().shuffled()
+        if ("my music" in spoken || "something i like" in spoken) return tracksFor(MOST)
+        if ("trending" in spoken || "charts" in spoken) return tracksFor(CHART)
         val online = if (!graph.settings.value.autoSearchOnline) emptyList() else runCatching {
             graph.music.search(query, SearchFilter.SONGS).shelves.flatMap { it.items }
                 .filterIsInstance<SongItem>().map { it.track }
@@ -720,6 +818,8 @@ class PlaybackService : MediaLibraryService() {
                 .add(SessionCommand(CMD_RADIO, Bundle.EMPTY))
                 .add(SessionCommand(CMD_DISMISS, Bundle.EMPTY))
                 .add(SessionCommand(CMD_BACK, Bundle.EMPTY))
+                .add(SessionCommand(CMD_SPEED, Bundle.EMPTY))
+                .add(SessionCommand(CMD_SLEEP, Bundle.EMPTY))
                 .add(SessionCommand(CMD_FORWARD, Bundle.EMPTY))
                 .build()
             if (pkg in carPackages && graph.settings.value.autoPlayOnConnect && player.mediaItemCount > 0 && !player.isPlaying) {
@@ -741,6 +841,14 @@ class PlaybackService : MediaLibraryService() {
             args: Bundle,
         ): ListenableFuture<SessionResult> = scope.future {
             when (customCommand.customAction) {
+                CMD_SPEED -> graph.settings.update {
+                    it.copy(speed = when { it.speed < 1.2f -> 1.25f; it.speed < 1.4f -> 1.5f; else -> 1f })
+                }
+                CMD_SLEEP -> {
+                    val minutes = sleepStep
+                    sleepStep = when (sleepStep) { 15 -> 30; 30 -> 60; 60 -> 0; else -> 15 }
+                    if (minutes == 0) SleepTimer.cancel() else SleepTimer.minutes(minutes)
+                }
                 CMD_LIKE -> player.currentMediaItem?.toTrack()?.let { graph.library.toggleLike(it) }
                 CMD_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
                 CMD_REPEAT -> player.repeatMode = (player.repeatMode + 2) % 3

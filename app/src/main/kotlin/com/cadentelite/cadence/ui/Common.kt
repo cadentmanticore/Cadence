@@ -285,7 +285,7 @@ fun SectionTitle(title: String, action: String? = null, onAction: () -> Unit = {
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 2)
+        Text(if (LocalSettings.current.uppercaseSections) title.uppercase() else title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 2)
         if (action != null) TextButton(onClick = onAction) { Text(action) }
     }
 }

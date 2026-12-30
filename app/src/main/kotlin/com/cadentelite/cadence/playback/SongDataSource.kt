@@ -41,6 +41,7 @@ private class StreamDataSource(private val graph: Graph) : DataSource {
     private var response: okhttp3.Response? = null
     private var position = 0L
     private var end = Long.MAX_VALUE
+    private var playlist = false
 
     override fun addTransferListener(transferListener: TransferListener) = Unit
 
@@ -51,6 +52,19 @@ private class StreamDataSource(private val graph: Graph) : DataSource {
         stream = runBlocking { graph.streams.resolve(id, high) }
         position = dataSpec.position
         end = if (dataSpec.length != C.LENGTH_UNSET.toLong()) position + dataSpec.length else Long.MAX_VALUE
+        if (com.cadentelite.cadence.yt.Hls.isPlaylist(stream!!.url)) {
+            val input = com.cadentelite.cadence.yt.Hls.open(graph.http, stream!!.url, stream!!.userAgent)
+            var skip = position
+            val scratch = ByteArray(32 * 1024)
+            while (skip > 0) {
+                val n = input.read(scratch, 0, minOf(skip, scratch.size.toLong()).toInt())
+                if (n < 0) break
+                skip -= n
+            }
+            body = input
+            playlist = true
+            return C.LENGTH_UNSET.toLong()
+        }
         val total = openChunk()
         if (total != null) end = minOf(end, total)
         return if (end == Long.MAX_VALUE) C.LENGTH_UNSET.toLong() else end - position
@@ -64,7 +78,9 @@ private class StreamDataSource(private val graph: Graph) : DataSource {
             .header("User-Agent", s.userAgent)
             .header("Range", "bytes=$position-$last")
             .build()
-        val r = graph.http.newCall(request).execute()
+        val client = graph.http.newBuilder().readTimeout(12, java.util.concurrent.TimeUnit.SECONDS).build()
+        // One silent retry: mobile networks often drop the first connection after being idle.
+        val r = try { client.newCall(request).execute() } catch (e: IOException) { client.newCall(request).execute() }
         if (!r.isSuccessful) {
             r.close()
             graph.streams.invalidate(spec!!.uri.lastPathSegment!!)
@@ -89,6 +105,7 @@ private class StreamDataSource(private val graph: Graph) : DataSource {
         if (position >= end) return C.RESULT_END_OF_INPUT
         val want = minOf(length.toLong(), end - position).toInt()
         var read = body!!.read(buffer, offset, want)
+        if (read == -1 && playlist) return C.RESULT_END_OF_INPUT
         if (read == -1) {
             if (end == Long.MAX_VALUE) return C.RESULT_END_OF_INPUT
             openChunk()
@@ -102,6 +119,8 @@ private class StreamDataSource(private val graph: Graph) : DataSource {
     override fun getUri(): Uri? = spec?.uri
 
     private fun closeChunk() {
+        if (playlist) runCatching { body?.close() }
+        playlist = false
         response?.close()
         response = null
         body = null

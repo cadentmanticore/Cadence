@@ -33,10 +33,17 @@ class SoundEngine {
         val clarity: Float = 0f,
         val bass: Float = 0f,
         val width: Float = 1f,
+        val bands: FloatArray? = null,
+        val q: Float = 1.2f,
+        val bassDb: Float = 0f,
+        val trebleDb: Float = 0f,
+        val compressor: Float = 0f,
+        val vocal: Float = 0f,
     ) {
+        val filtered: Boolean get() = bands?.any { it != 0f } == true || bassDb != 0f || trebleDb != 0f
         val neutral: Boolean
             get() = gain == 1f && !mono && balance == 0f && !spatial && crossfeed == 0f && !stable &&
-                hiss == 0f && clarity == 0f && bass == 0f && width == 1f
+                hiss == 0f && clarity == 0f && bass == 0f && width == 1f && !filtered && compressor == 0f && vocal == 0f
 
         companion object {
             fun from(s: Settings) = Params(
@@ -47,6 +54,10 @@ class SoundEngine {
                 stableStrength = s.stableStrength.coerceIn(0f, 1f), hiss = s.hissReduction.coerceIn(0f, 1f),
                 clarity = s.clarity.coerceIn(0f, 1f), bass = s.bassEnhance.coerceIn(0f, 1f),
                 width = s.stereoWidth.coerceIn(0f, 2f),
+                bands = if (s.studioEq) s.studioBands.toFloatArray() else null,
+                q = s.studioQ.coerceIn(0.3f, 6f),
+                bassDb = s.bassShelfDb.coerceIn(-12f, 12f), trebleDb = s.trebleShelfDb.coerceIn(-12f, 12f),
+                compressor = s.compressor.coerceIn(0f, 1f), vocal = s.vocalReduce.coerceIn(0f, 1f),
             )
         }
     }
@@ -82,6 +93,7 @@ class SoundEngine {
     private var hissR = 0f
     private var hissEnv = 0f
     private var power = 0f
+    private var vocalLow = 0f
     private var leveller = 1f
     private var peakGain = 1f
 
@@ -107,8 +119,28 @@ class SoundEngine {
     private fun lowPass(hz: Float) = (1 - exp(-2.0 * PI * hz / rate)).toFloat()
     private fun time(seconds: Float) = (1 - exp(-1.0 / (seconds * rate))).toFloat()
 
+    private var filtersFor: Params? = null
+    private var filters: Array<Biquad> = emptyArray()
+    private var compEnv = 0f
+
+    private fun buildFilters(p: Params) {
+        val list = ArrayList<Biquad>()
+        p.bands?.forEachIndexed { i, gainDb ->
+            val hz = 31.25f * (1 shl i)
+            if (gainDb != 0f && hz < rate * 0.45f) list.add(Biquad.peak(rate, hz, p.q, gainDb))
+        }
+        if (p.bassDb != 0f) list.add(Biquad.shelf(rate, 120f, p.bassDb, high = false))
+        if (p.trebleDb != 0f) list.add(Biquad.shelf(rate, 6000f, p.trebleDb, high = true))
+        // Keep the running state when only the gains moved, so dragging a slider never clicks.
+        if (list.size == filters.size) list.forEachIndexed { i, f -> f.adopt(filters[i]) }
+        filters = list.toTypedArray()
+        filtersFor = p
+    }
+
     fun configure(sampleRate: Int) {
         if (sampleRate == rate) return
+        filtersFor = null
+        filters = emptyArray()
         rate = sampleRate
         aSmooth = time(0.03f)
         aCross = lowPass(700f)
@@ -161,6 +193,19 @@ class SoundEngine {
             val keep = 1f - p.hiss * 0.9f * (1f - open)
             l = hissL + hl * keep
             r = hissR + hr * keep
+        }
+        if (filtersFor !== p) buildFilters(p)
+        for (f in filters) {
+            l = f.left(l)
+            r = f.right(r)
+        }
+        if (p.vocal > 0f) {
+            // Lead vocals sit in the centre: remove the centre but keep its bass.
+            val centre = (l + r) * 0.5f
+            vocalLow += aCross * 0.4f * (centre - vocalLow)
+            val cut = (centre - vocalLow) * p.vocal
+            l -= cut
+            r -= cut
         }
         if (p.mono) {
             val m = (l + r) * 0.5f
@@ -237,7 +282,16 @@ class SoundEngine {
             leveller += aSmooth * (1f - leveller)
         }
 
-        val g = gain * leveller
+        var squeeze = 1f
+        if (p.compressor > 0f) {
+            val level = max(abs(l), abs(r))
+            compEnv += (if (level > compEnv) aAttack else aRelease) * (level - compEnv)
+            val threshold = 9000f
+            val ratio = 1f + p.compressor * 5f
+            if (compEnv > threshold) squeeze = (compEnv / threshold).pow(1f / ratio - 1f)
+            squeeze *= 1f + p.compressor * 0.7f
+        }
+        val g = gain * leveller * squeeze
         l *= g
         r *= g
         if (balance > 0) l *= 1 - balance else r *= 1 + balance
@@ -270,5 +324,55 @@ class SoundEngine {
 
     private companion object {
         const val CEILING = 31_000f
+    }
+}
+
+/** RBJ cookbook filters, one state per channel. */
+class Biquad private constructor(private val b0: Float, private val b1: Float, private val b2: Float, private val a1: Float, private val a2: Float) {
+    private var zl1 = 0f
+    private var zl2 = 0f
+    private var zr1 = 0f
+    private var zr2 = 0f
+
+    fun adopt(other: Biquad) {
+        zl1 = other.zl1; zl2 = other.zl2; zr1 = other.zr1; zr2 = other.zr2
+    }
+
+    fun left(x: Float): Float {
+        val y = b0 * x + zl1
+        zl1 = b1 * x - a1 * y + zl2
+        zl2 = b2 * x - a2 * y
+        return y
+    }
+
+    fun right(x: Float): Float {
+        val y = b0 * x + zr1
+        zr1 = b1 * x - a1 * y + zr2
+        zr2 = b2 * x - a2 * y
+        return y
+    }
+
+    companion object {
+        private fun of(b0: Double, b1: Double, b2: Double, a0: Double, a1: Double, a2: Double) =
+            Biquad((b0 / a0).toFloat(), (b1 / a0).toFloat(), (b2 / a0).toFloat(), (a1 / a0).toFloat(), (a2 / a0).toFloat())
+
+        fun peak(rate: Int, hz: Float, q: Float, gainDb: Float): Biquad {
+            val a = 10.0.pow(gainDb / 40.0)
+            val w = 2 * PI * hz / rate
+            val alpha = sin(w) / (2 * q)
+            return of(1 + alpha * a, -2 * cos(w), 1 - alpha * a, 1 + alpha / a, -2 * cos(w), 1 - alpha / a)
+        }
+
+        fun shelf(rate: Int, hz: Float, gainDb: Float, high: Boolean): Biquad {
+            val a = 10.0.pow(gainDb / 40.0)
+            val w = 2 * PI * hz / rate
+            val c = cos(w)
+            val beta = 2 * sqrt(a) * sin(w) / 2 * sqrt(2.0)
+            val s = if (high) -1.0 else 1.0
+            return of(
+                a * ((a + 1) - s * (a - 1) * c + beta), s * 2 * a * ((a - 1) - s * (a + 1) * c), a * ((a + 1) - s * (a - 1) * c - beta),
+                (a + 1) + s * (a - 1) * c + beta, -s * 2 * ((a - 1) + s * (a + 1) * c), (a + 1) + s * (a - 1) * c - beta,
+            )
+        }
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,6 +87,7 @@ fun LyricsPanel(track: Track) {
     var entity by remember(track.id) { mutableStateOf<LyricsEntity?>(null) }
     var loading by remember(track.id) { mutableStateOf(true) }
     var picking by remember { mutableStateOf(false) }
+    var full by remember { mutableStateOf(false) }
     LaunchedEffect(track.id) {
         entity = findLyrics(app, track)
         loading = false
@@ -107,19 +109,13 @@ fun LyricsPanel(track: Track) {
                 current?.source.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (current?.synced != null) {
-                fun shift(by: Long) {
-                    val next = current.copy(offsetMs = current.offsetMs + by)
-                    entity = next
-                    scope.launch { app.library.dao.saveLyrics(next) }
-                }
-                IconButton(onClick = { shift(-500) }) { Icon(Icons.Rounded.Remove, "Lyrics later", Modifier.size(18.dp)) }
-                Text("%+.1fs".format(current.offsetMs / 1000f), style = MaterialTheme.typography.labelMedium)
-                IconButton(onClick = { shift(500) }) { Icon(Icons.Rounded.Add, "Lyrics earlier", Modifier.size(18.dp)) }
+            if (current != null && (current.synced != null || current.plain != null)) {
+                IconButton(onClick = { full = true }) { Icon(Icons.Rounded.Fullscreen, "Full screen lyrics") }
             }
             IconButton(onClick = { picking = true }) { Icon(Icons.Rounded.Search, "Find other lyrics", Modifier.size(20.dp)) }
         }
     }
+    if (full && current != null) FullScreenLyrics(track, current) { full = false }
     if (picking) {
         LyricsPicker(track, { picking = false }) { result ->
             val next = LyricsEntity(track.id, result.synced, result.plain, result.source)

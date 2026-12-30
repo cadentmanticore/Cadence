@@ -89,11 +89,13 @@ object Widgets {
 
     private fun hasAny(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context) ?: return false
+        if (manager.getAppWidgetIds(ComponentName(context, CustomWidgetProvider::class.java)).isNotEmpty()) return true
         return WidgetKind.entries.any { manager.getAppWidgetIds(ComponentName(context, it.provider)).isNotEmpty() }
     }
 
     fun refresh(context: Context, only: (WidgetKind) -> Boolean = { true }) {
         val manager = AppWidgetManager.getInstance(context) ?: return
+        CustomWidgets.refresh(context, state, art)
         WidgetKind.entries.filter(only).forEach { kind ->
             manager.getAppWidgetIds(ComponentName(context, kind.provider)).forEach { id ->
                 runCatching { render(context, manager, kind, id) }

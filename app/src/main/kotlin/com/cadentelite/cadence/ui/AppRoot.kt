@@ -299,7 +299,8 @@ fun AppRoot(graph: Graph) {
                     composable("aodedit") { com.cadentelite.cadence.ui.screens.AodEditScreen() }
                     composable("playerlayout") { com.cadentelite.cadence.ui.screens.PlayerLayoutScreen() }
                     composable("recognize") { RecognizeScreen() }
-                    composable("together") { com.cadentelite.cadence.ui.screens.ResonanceScreen() }
+                    composable("together") { com.cadentelite.cadence.ui.screens.ResonanceHub() }
+                    composable("widgetstudio") { com.cadentelite.cadence.ui.screens.WidgetStudio() }
                     composable("studio") { com.cadentelite.cadence.ui.screens.ThemeStudio() }
                 }
               }
@@ -342,7 +343,8 @@ fun AppRoot(graph: Graph) {
                 NerdOverlay(Modifier.padding(start = 8.dp, top = 96.dp, bottom = 96.dp))
             }
         }
-        Particles(settings.effect, settings.effectAmount)
+        MusicEffects(settings.effect, settings.effectAmount)
+        com.cadentelite.cadence.ui.screens.ChargingWatcher()
         BackHandler(enabled = expansion.targetValue > 0.5f && hasTrack) { app.collapsePlayer() }
         SongMenu()
         PlaylistPicker()

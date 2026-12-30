@@ -166,7 +166,7 @@ private fun LyricLine(
         fontSize = settings.lyricsSize.sp,
         lineHeight = (settings.lyricsSize * settings.lyricsSpacing).sp,
         fontWeight = FontWeight(settings.lyricsWeight.coerceIn(300, 900)),
-        fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
+        fontFamily = if (settings.lyricsFontSeparate) fontFamilyFor(settings.lyricsFont) else MaterialTheme.typography.titleMedium.fontFamily,
         letterSpacing = (-0.018).em,
     )
     val pivot = TransformOrigin(if (align == LyricsAlign.LEFT) 0f else if (align == LyricsAlign.RIGHT) 1f else 0.5f, 0.5f)

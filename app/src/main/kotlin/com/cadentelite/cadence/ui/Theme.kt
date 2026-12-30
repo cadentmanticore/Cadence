@@ -152,7 +152,7 @@ fun CadenceTheme(settings: Settings, artUrl: String?, content: @Composable () ->
         )
     }
 
-    val type = cadenceTypography(settings.appFont, settings.textWeight)
+    val type = cadenceTypography(settings)
     val r = settings.cornerRadius
     val shapes = Shapes(
         extraSmall = RoundedCornerShape((r * 0.35f).dp),

@@ -1,5 +1,7 @@
 <resources>
-    <style name="Theme.Cadence" parent="android:Theme.Material.NoActionBar">
+    <!-- AppCompat parent: the fingerprint fallback dialog crashes without it. -->
+    <style name="Theme.Cadence" parent="Theme.AppCompat.NoActionBar">
+        <item name="windowNoTitle">true</item>
         <item name="android:windowBackground">@color/window</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

@@ -1,5 +1,6 @@
 package com.cadentelite.cadence.ui.screens
 
+import com.cadentelite.cadence.settings.AodVariant
 import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -111,7 +112,7 @@ import kotlin.math.sin
 @Composable
 fun AmbientScreen() {
     val app = LocalApp.current
-    val settings = LocalSettings.current
+    val settings = LocalSettings.current.effectiveAod()
     val state by app.player.state.collectAsState()
     val view = LocalView.current
     val context = LocalContext.current
@@ -414,9 +415,15 @@ fun AodEditScreen() {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ScreenHeader("Always-on design")
+        ChoiceRow("Variant", AodVariant.entries, s.aodVariant, { it.label }) { v -> set { it.copy(extra = it.extra.copy(aodVariant = v)) } }
+        if (s.aodVariant != AodVariant.CUSTOM) androidx.compose.material3.TextButton(onClick = {
+            set { it.aodPreset().copy(extra = it.aodPreset().extra.copy(aodVariant = AodVariant.CUSTOM)) }
+        }) { Text("Edit a copy of this variant") }
         Box(Modifier.fillMaxWidth(0.8f).aspectRatio(0.52f).clip(RoundedCornerShape(36.dp)).background(Color.Black).border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(36.dp))) {
-            AodBackground(s, app.player.state.collectAsState().value.track?.art)
-            AodStage(s, Modifier.fillMaxSize(), selected, { selected = it }, { kind, x, y -> item(kind) { it.copy(x = x, y = y) } }, textScale = 0.7f)
+            val shown = s.aodPreset()
+            AodBackground(shown, app.player.state.collectAsState().value.track?.art)
+            val custom = s.aodVariant == AodVariant.CUSTOM
+            AodStage(shown, Modifier.fillMaxSize(), if (custom) selected else null, if (custom) ({ selected = it }) else null, if (custom) ({ kind, x, y -> item(kind) { it.copy(x = x, y = y) } }) else null, textScale = 0.7f)
         }
         val current = s.aodItems.firstOrNull { it.kind == selected } ?: defaultAodItems.first { it.kind == selected }
         Text("${selected.label}: size ${(current.scale * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)

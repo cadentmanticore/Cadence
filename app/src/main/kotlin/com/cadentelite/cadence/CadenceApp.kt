@@ -42,7 +42,12 @@ class Graph(val context: Context) {
     }
     val music = YouTubeMusic(tube)
     val providers by lazy { com.cadentelite.cadence.yt.Providers(http) { settings.value } }
-    val streams by lazy { StreamResolver(tube, http, providers) }
+    val streams by lazy {
+        StreamResolver(tube, http, providers).also { resolver ->
+            resolver.matcher = { com.cadentelite.cadence.yt.Matcher.find(music, it, settings.value.matchStrictness) }
+        }
+    }
+    val catalog by lazy { com.cadentelite.cadence.discover.Catalog(http) { settings.value } }
     val lrclib = LrcLib(http)
     val lyrics = com.cadentelite.cadence.lyrics.LyricsRepository(http) { music.lyrics(it) }
     val sponsorBlock = SponsorBlock(http)
@@ -54,6 +59,7 @@ class Graph(val context: Context) {
     val backup = Backup(context, database.dao(), settings)
     val player by lazy { PlayerConnection(context, this) }
     val caster by lazy { com.cadentelite.cadence.cast.Caster(this) }
+    val resonance by lazy { com.cadentelite.cadence.together.Resonance(this) }
     val together by lazy { com.cadentelite.cadence.together.Together(this) }
 
     val mediaCache by lazy {
@@ -81,6 +87,8 @@ class CadenceApp : Application(), ImageLoaderFactory {
         super.onCreate()
         graph = Graph(this)
         graph.scope.launch { graph.backup.autoSnapshot() }
+        graph.scope.launch { runCatching { graph.backup.syncChosenFile() } }
+        graph.scope.launch { runCatching { graph.streams.warmUp() } }
         val s = graph.settings.value
         if (s.updateAutoCheck) graph.scope.launch { graph.updater.check(s.updateRepo, s.updatePrerelease) }
     }

@@ -38,13 +38,14 @@ val settingsPages: Map<String, Pair<String, String>> = linkedMapOf(
     "motion" to ("Animations & effects" to "Transitions, particles, haptics"),
     "icons" to ("App icon" to "The Cadence mark in 24 colourways"),
     "layout" to ("Navigation & home" to "Tabs, home sections, lists"),
+    "type" to ("Typography" to "Heading and lyric fonts, spacing, size"),
     "player" to ("Player" to "Layout, mini player, notification"),
     "gestures" to ("Gestures" to "Swipes, taps and holds"),
     "lyrics" to ("Lyrics" to "Word by word, providers, translation"),
     "playback" to ("Playback" to "Queue, behaviour, skipping"),
     "audio" to ("Audio" to "Studio sound, 8D, equalizer, nerd stats"),
     "auto" to ("Android Auto" to "Tabs, tiles, buttons, resume in the car"),
-    "widgets" to ("Widgets" to "Ten home screen widgets and their style"),
+    "widgets" to ("Widgets" to "Make your own, plus ten ready widgets"),
     "aod" to ("Always-on screen" to "Drag-and-drop clock, art and lyrics"),
     "sources" to ("Music sources & content" to "Providers, region, filters"),
     "together" to ("Resonance" to "Protected rooms, search, chat, sharing"),
@@ -56,21 +57,21 @@ val settingsPages: Map<String, Pair<String, String>> = linkedMapOf(
     "updates" to ("Updates" to "Check for new releases"),
 )
 
-private fun toggle(
+internal fun toggle(
     page: String, group: String, title: String, subtitle: String? = null, keywords: String = "",
     show: (Settings) -> Boolean = { true }, get: (Settings) -> Boolean, set: Settings.(Boolean) -> Settings,
 ) = Entry(page, group, title, "$keywords ${subtitle.orEmpty()}", show) { s, update ->
     SwitchRow(title, subtitle, get(s)) { v -> update { it.set(v) } }
 }
 
-private fun <T> choice(
+internal fun <T> choice(
     page: String, group: String, title: String, options: List<T>, label: (T) -> String, keywords: String = "",
     show: (Settings) -> Boolean = { true }, get: (Settings) -> T, set: Settings.(T) -> Settings,
 ) = Entry(page, group, title, keywords + " " + options.joinToString(" ", transform = label), show) { s, update ->
     ChoiceRow(title, options, get(s), label) { v -> update { it.set(v) } }
 }
 
-private fun slider(
+internal fun slider(
     page: String, group: String, title: String, range: ClosedFloatingPointRange<Float>, format: (Float) -> String,
     keywords: String = "", steps: Int = 0, live: Boolean = true,
     show: (Settings) -> Boolean = { true }, get: (Settings) -> Float, set: Settings.(Float) -> Settings,
@@ -78,7 +79,7 @@ private fun slider(
     SliderRow(title, get(s), range, format, steps, live) { v -> update { it.set(v) } }
 }
 
-private fun text(
+internal fun text(
     page: String, group: String, title: String, hint: String, empty: String, secret: Boolean = false, keywords: String = "",
     get: (Settings) -> String, set: Settings.(String) -> Settings,
 ) = Entry(page, group, title, keywords) { s, update ->
@@ -88,22 +89,23 @@ private fun text(
     ClickRow(title, if (value.isBlank()) empty else if (secret) "Saved" else value) { editing = true }
 }
 
-private fun link(page: String, group: String, title: String, subtitle: String, route: String, keywords: String = "") =
+internal fun link(page: String, group: String, title: String, subtitle: String, route: String, keywords: String = "") =
     Entry(page, group, title, "$keywords $subtitle") { _, _ ->
         val app = LocalApp.current
         ClickRow(title, subtitle) { app.navigate(route) }
     }
 
-private fun block(page: String, group: String, title: String, keywords: String, content: @Composable (Settings, Update) -> Unit) =
+internal fun block(page: String, group: String, title: String, keywords: String, content: @Composable (Settings, Update) -> Unit) =
     Entry(page, group, title, keywords, content = content)
 
-private fun own(page: String, group: String, title: String, keywords: String, content: @Composable (Settings, Update) -> Unit) =
+internal fun own(page: String, group: String, title: String, keywords: String, content: @Composable (Settings, Update) -> Unit) =
     Entry(page, group, title, keywords, bare = true, content = content)
 
-private val pct: (Float) -> String = { "${(it * 100).toInt()}%" }
-private val whole: (Float) -> String = { "${it.toInt()}" }
+internal val pct: (Float) -> String = { "${(it * 100).toInt()}%" }
+internal val whole: (Float) -> String = { "${it.toInt()}" }
 
 val settingsEntries: List<Entry> = buildList {
+    addAll(extraEntries)
     // Themes
     add(block("appearance", "Theme gallery", "Themes", "basic advanced cozy azure toxic inferno water celestial sakura color palette") { s, u -> ThemeGallery(s, u) })
     val dynamic: (Settings) -> Boolean = { it.paletteId == "dynamic" }
@@ -140,8 +142,8 @@ val settingsEntries: List<Entry> = buildList {
     add(choice("motion", "Transitions", "Page transition", Transition.entries, { it.label }, "animation", get = { it.transition }) { copy(transition = it) })
     add(slider("motion", "Transitions", "Animation speed", 0.5f..2f, { "%.1f×".format(it) }, steps = 5, get = { it.animationSpeed }) { copy(animationSpeed = it) })
     add(toggle("motion", "Transitions", "Bouncy touches", "Buttons and tabs spring when pressed", "press scale", get = { it.pressBounce }) { copy(pressBounce = it) })
-    add(choice("motion", "Effects", "Screen effect", Effect.entries, { it.label }, "particles snow rain petals", get = { it.effect }) { copy(effect = it) })
-    add(slider("motion", "Effects", "Effect amount", 0.1f..1f, pct, "density", show = { it.effect != Effect.NONE }, get = { it.effectAmount }) { copy(effectAmount = it) })
+    add(choice("motion", "Effects", "Screen effect", Effect.entries, { it.label }, "visualizer aurora pulse edge ribbons reactive", get = { it.effect }) { copy(effect = it) })
+    add(slider("motion", "Effects", "Effect strength", 0.1f..1f, pct, "intensity", show = { it.effect != Effect.NONE }, get = { it.effectAmount }) { copy(effectAmount = it) })
     add(toggle("motion", "Effects", "Dancing bars in player", "Animated while music plays", "visualizer", get = { it.visualizer }) { copy(visualizer = it) })
     add(toggle("motion", "Touch", "Haptic feedback", keywords = "vibration", get = { it.haptics }) { copy(haptics = it) })
 
@@ -285,6 +287,7 @@ val settingsEntries: List<Entry> = buildList {
     add(toggle("auto", "Car player buttons", "10 second seek buttons", keywords = "android auto rewind forward", get = { it.autoSeekButtons }) { copy(autoSeekButtons = it) })
 
     // Widgets
+    add(link("widgets", "Your own", "Widget studio", "Design a widget: place art, buttons, clock, text and colours yourself", "widgetstudio", "custom maker editor"))
     add(choice("widgets", "Style", "Widget theme", WidgetTheme.entries, { it.label }, "home screen", get = { it.widgetTheme }) { copy(widgetTheme = it) })
     add(choice("widgets", "Style", "Widget font", AppFont.entries.filter { it.resource() != null }, { it.label }, "typography", get = { it.widgetFont }) { copy(widgetFont = it) })
     add(slider("widgets", "Style", "Widget text size", 0.8f..1.3f, pct, "font", live = false, get = { it.widgetTextScale }) { copy(widgetTextScale = it) })

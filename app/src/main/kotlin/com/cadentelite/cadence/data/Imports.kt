@@ -42,9 +42,28 @@ object Imports {
     private suspend fun match(graph: Graph, wanted: List<Wanted>, progress: (String) -> Unit): List<Track> =
         wanted.take(500).mapIndexedNotNull { i, song ->
             progress("Matching ${i + 1} of ${wanted.size}…")
-            runCatching { graph.music.search(song.query, SearchFilter.SONGS) }.getOrNull()
-                ?.shelves?.flatMap { it.items }?.filterIsInstance<SongItem>()?.firstOrNull()?.track
+            runCatching {
+                com.cadentelite.cadence.yt.Matcher.find(graph.music, Track("", song.title, song.artist), 0.35f)
+            }.getOrNull()
         }
+
+    /** Tidal, Qobuz, Amazon Music and others publish schema.org data on many public playlist pages. */
+    private fun linkedData(html: String): List<Wanted> {
+        val out = ArrayList<Wanted>()
+        fun walk(e: JsonElement) {
+            if (e is JsonObject) {
+                if (e["@type"].text == "MusicRecording") {
+                    val by = e["byArtist"]
+                    out.add(Wanted(e["name"].text, if (by is JsonArray) by.items.firstOrNull()["name"].text else by["name"].text))
+                }
+                e.values.forEach(::walk)
+            } else if (e is JsonArray) e.forEach(::walk)
+        }
+        Regex("<script[^>]*application/ld\\+json[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL).findAll(html).forEach {
+            runCatching { walk(Json.parseToJsonElement(it.groupValues[1])) }
+        }
+        return out.distinct()
+    }
 
     /** Spotify, Apple Music, Deezer, YouTube and YouTube Music playlist links. Returns name and songs. */
     suspend fun fromLink(graph: Graph, link: String, progress: (String) -> Unit): Pair<String, List<Track>> = withContext(Dispatchers.IO) {
@@ -78,7 +97,11 @@ object Imports {
                 val found = graph.music.playlist(id)
                 found.title.ifBlank { "YouTube import" } to found.tracks
             }
-            else -> throw IOException("Paste a Spotify, Apple Music, Deezer or YouTube playlist link. For others, export a CSV file.")
+            else -> {
+                val wanted = if (url.startsWith("https://")) linkedData(page(graph, url)) else emptyList()
+                if (wanted.isEmpty()) throw IOException("That site doesn't publish its song list. Export a CSV or M3U file and import that.")
+                "Imported playlist" to match(graph, wanted, progress)
+            }
         }
     }
 

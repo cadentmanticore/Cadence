@@ -89,6 +89,18 @@ class PlayerConnection(private val context: Context, private val graph: Graph) {
         }
     }
 
+    /** Replaces the playing song with another version of it (audio or music video). */
+    fun swapCurrent(track: Track) {
+        val c = controller ?: return
+        val index = c.currentMediaItemIndex
+        if (c.mediaItemCount == 0) return
+        val playing = c.playWhenReady
+        c.replaceMediaItem(index, track.toMediaItem())
+        c.seekTo(index, 0)
+        c.playWhenReady = playing
+        c.prepare()
+    }
+
     val position: Long get() = controller?.currentPosition?.coerceAtLeast(0) ?: 0
     val duration: Long
         get() = controller?.duration?.takeIf { it > 0 } ?: (state.value.track?.durationSec?.times(1000L) ?: 0)

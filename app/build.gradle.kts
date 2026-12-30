@@ -14,8 +14,8 @@ android {
         applicationId = "com.cadentelite.cadence"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("CADENCE_VERSION_CODE")?.toIntOrNull() ?: 600
-        versionName = System.getenv("CADENCE_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "6.00"
+        versionCode = System.getenv("CADENCE_VERSION_CODE")?.toIntOrNull() ?: 700
+        versionName = System.getenv("CADENCE_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "7.00"
         buildConfigField("String", "SIGNER_SHA256", "\"${System.getenv("CADENCE_SIGNER_SHA256").orEmpty()}\"")
     }
 
@@ -73,6 +73,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.fragment)
     implementation(libs.biometric)
+    implementation(libs.appcompat)
     implementation(libs.lifecycle.runtime)
     implementation(libs.navigation)
     implementation(platform(libs.compose.bom))

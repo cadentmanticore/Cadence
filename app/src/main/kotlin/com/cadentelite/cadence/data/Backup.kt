@@ -31,7 +31,7 @@ class Backup(private val context: Context, private val dao: CadenceDao, private 
     private suspend fun snapshot(): String {
         val file = BackupFile(
             // Tokens and keys stay on this phone: backup files get shared and synced.
-            settings = store.value.copy(aiKey = "", deeplKey = "", subsonicPassword = "", webdavPassword = "", listenBrainzToken = "", lastFmKey = "", lastFmSecret = "", lastFmSession = ""),
+            settings = store.value.copy(aiKey = "", deeplKey = "", subsonicPassword = "", webdavPassword = "", listenBrainzToken = "", lastFmKey = "", lastFmSecret = "", lastFmSession = "", appLock = false, extra = store.value.extra.copy(spotifyClientSecret = "", musixmatchKey = "", resonanceToken = "", discordWebhook = "", pinHash = "", backupFolder = "")),
             songs = dao.backupSongs().map { it.copy(downloadPath = null, downloadState = 0) },
             playlists = dao.allPlaylists(),
             playlistSongs = dao.allPlaylistSongs(),
@@ -72,10 +72,7 @@ class Backup(private val context: Context, private val dao: CadenceDao, private 
         dao.upsertEvents(backup.events.filter { (it.songId to it.at) !in known }.map { it.copy(id = 0) })
         backup.settings?.let { restored ->
             store.update {
-                restored.copy(
-                    onboarded = true, aiKey = it.aiKey, deeplKey = it.deeplKey, subsonicPassword = it.subsonicPassword, webdavPassword = it.webdavPassword, listenBrainzToken = it.listenBrainzToken,
-                    lastFmKey = it.lastFmKey, lastFmSecret = it.lastFmSecret, lastFmSession = it.lastFmSession,
-                )
+                restored.copy(onboarded = true, aiKey = it.aiKey, deeplKey = it.deeplKey, subsonicPassword = it.subsonicPassword, webdavPassword = it.webdavPassword, listenBrainzToken = it.listenBrainzToken, lastFmKey = it.lastFmKey, lastFmSecret = it.lastFmSecret, lastFmSession = it.lastFmSession, appLock = it.appLock, extra = restored.extra.copy(spotifyClientSecret = it.spotifyClientSecret, musixmatchKey = it.musixmatchKey, resonanceToken = it.resonanceToken, discordWebhook = it.discordWebhook, pinHash = it.pinHash, backupFolder = it.backupFolder))
             }
         }
     }
@@ -100,6 +97,19 @@ class Backup(private val context: Context, private val dao: CadenceDao, private 
             it.body!!.string()
         }
         restore(text)
+    }
+
+    /**
+     * Keeps one backup file up to date wherever the user created it: Google Drive, OneDrive, Dropbox,
+     * Nextcloud or local storage, through Android's own file providers (no account keys needed).
+     */
+    suspend fun syncChosenFile(force: Boolean = false) {
+        val s = store.value
+        if (s.backupFolder.isEmpty()) return
+        val due = s.lastFolderBackup + s.backupEveryHours.coerceAtLeast(1) * 3_600_000L
+        if (!force && System.currentTimeMillis() < due) return
+        exportTo(Uri.parse(s.backupFolder))
+        store.update { it.copy(extra = it.extra.copy(lastFolderBackup = System.currentTimeMillis())) }
     }
 
     fun snapshots(): List<File> = dir.listFiles()?.sortedByDescending { it.name }.orEmpty()

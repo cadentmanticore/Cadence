@@ -52,6 +52,7 @@ class LyricsRepository(
      * is on); otherwise the first line synced answer is kept while a few more are tried.
      */
     suspend fun find(track: Track, settings: Settings): FoundLyrics? {
+        musixmatchKey = settings.musixmatchKey
         var lineSynced: FoundLyrics? = null
         var plain: FoundLyrics? = null
         var triedAfterHit = 0
@@ -83,6 +84,30 @@ class LyricsRepository(
 
     private fun parseJson(body: String?): JsonElement? = body?.let { runCatching { json.parseToJsonElement(it) }.getOrNull() }
 
+    /** Deezer's lyrics with a short lived anonymous session. Returns nothing if Deezer declines. */
+    private fun deezerLyrics(title: String, artist: String, seconds: Int): FoundLyrics? {
+        val hit = parseJson(get("https://api.deezer.com/search", mapOf("q" to "$artist $title", "limit" to "5")))["data"].items
+            .firstOrNull { seconds == 0 || abs((it["duration"].long ?: 0) - seconds) <= 5 } ?: return null
+        val id = hit["id"].text ?: return null
+        val jwt = parseJson(get("https://auth.deezer.com/login/anonymous", mapOf("jo" to "p", "rto" to "c", "i" to "c")))["jwt"].text ?: return null
+        val query = buildJsonObject {
+            put("query", "query(\$id: String!) { track(trackId: \$id) { lyrics { text synchronizedLines { milliseconds line } } } }")
+            put("variables", buildJsonObject { put("id", id) })
+        }.toString()
+        val request = Request.Builder().url("https://pipe.deezer.com/api").header("Authorization", "Bearer $jwt")
+            .post(query.toRequestBody("application/json".toMediaType())).build()
+        val body = http.newCall(request).execute().use { if (it.isSuccessful) it.body?.string() else null }
+        val lyrics = parseJson(body)["data"]["track"]["lyrics"]
+        val lines = lyrics["synchronizedLines"].items.mapNotNull { l ->
+            Line(l["milliseconds"].long ?: return@mapNotNull null, l["line"].text.orEmpty(), emptyList(), 0)
+        }
+        if (lines.isNotEmpty()) return FoundLyrics(LyricsFormat.write(lines), null, LyricsSource.DEEZER.label)
+        return lyrics["text"].text?.takeIf { it.isNotBlank() }?.let { FoundLyrics(null, it, LyricsSource.DEEZER.label) }
+    }
+
+    /** Set from settings before a search. */
+    @Volatile var musixmatchKey = ""
+
     /** Recognises TTML, LRC or plain text. */
     fun convert(body: String?, source: LyricsSource): FoundLyrics? {
         val text = body?.trim().orEmpty()
@@ -105,6 +130,14 @@ class LyricsRepository(
         fun out(lines: List<Line>) = if (lines.isEmpty()) null else FoundLyrics(LyricsFormat.write(lines), null, source.label)
 
         return when (source) {
+            LyricsSource.MUSIXMATCH -> {
+                if (musixmatchKey.isBlank()) return null
+                val base = mapOf("q_track" to title, "q_artist" to artist, "apikey" to musixmatchKey)
+                val synced = parseJson(get("https://api.musixmatch.com/ws/1.1/matcher.subtitle.get", base))["message"]["body"]["subtitle"]["subtitle_body"].text
+                val body = synced ?: parseJson(get("https://api.musixmatch.com/ws/1.1/matcher.lyrics.get", base))["message"]["body"]["lyrics"]["lyrics_body"].text
+                convert(body, source)
+            }
+            LyricsSource.DEEZER -> deezerLyrics(title, artist, track.durationSec)
             LyricsSource.BETTERLYRICS -> convert(
                 parseJson(get("https://lyrics-api.boidu.dev/getLyrics", mapOf("s" to title, "a" to artist, "d" to duration)))["ttml"].text,
                 source,
