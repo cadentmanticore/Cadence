@@ -151,9 +151,13 @@ fun AuthScreen(onDone: () -> Unit) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Create account", "Sign in", "Recover").forEach { m -> Pill(m, m == mode) { mode = m } }
+            listOf("Create account", "Sign in", "Recover", "Email code").forEach { m -> Pill(m, m == mode) { mode = m } }
         }
         Field(server, "Cadence server address", Icons.Rounded.Dns) { server = it.trim() }
+        if (mode == "Email code") {
+            EmailSignIn(server, onDone)
+            return@Column
+        }
         Field(handle, "Handle", Icons.Rounded.AlternateEmail) { handle = it.trim() }
         if (mode == "Create account") Field(display, "Display name", Icons.Rounded.Badge) { display = it }
         if (mode == "Recover") Field(code, "Recovery code", Icons.Rounded.Key) { code = it }
@@ -187,3 +191,34 @@ fun AuthScreen(onDone: () -> Unit) {
 
 @Composable
 private fun Spacer() = androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+
+/** Passwordless sign-in: a one time code sent to a verified address. */
+@Composable
+private fun EmailSignIn(server: String, onDone: () -> Unit) {
+    val app = LocalApp.current
+    val api = app.graph.api
+    val act = rememberAct()
+    var email by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var totp by remember { mutableStateOf("") }
+    var sent by remember { mutableStateOf(false) }
+    Field(email, "Email address", Icons.Rounded.AlternateEmail) { email = it.trim() }
+    if (sent) {
+        Field(code, "8 digit code from the email", Icons.Rounded.Key, number = true) { code = it.trim() }
+        Field(totp, "Two-step code, if you use it", Icons.Rounded.Lock, number = true) { totp = it.trim() }
+    }
+    Pill(if (sent) "Sign in" else "Email me a code", filled = true) {
+        act {
+            if (server != api.server) api.setServer(server)
+            if (!sent) {
+                api.emailCodeRequest(email)
+                sent = true
+                app.toast("If that address is verified, a code is on its way")
+            } else {
+                api.emailSignIn(email, code, totp)
+                onDone()
+            }
+        }
+    }
+    if (sent) Pill("Send a new code") { sent = false; code = "" }
+}

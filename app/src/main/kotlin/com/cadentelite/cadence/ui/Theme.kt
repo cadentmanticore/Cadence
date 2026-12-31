@@ -1,6 +1,5 @@
 package com.cadentelite.cadence.ui
 
-import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,11 +12,8 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -26,9 +22,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.palette.graphics.Palette
-import coil.imageLoader
-import coil.request.ImageRequest
 import com.cadentelite.cadence.settings.AccentSource
 import com.cadentelite.cadence.settings.AppBackground
 import com.cadentelite.cadence.settings.Settings
@@ -37,7 +30,7 @@ import com.cadentelite.cadence.settings.ThemeMode
 val LocalSettings = staticCompositionLocalOf { Settings() }
 val LocalRadius = staticCompositionLocalOf { 20.dp }
 
-data class Accent(val hue: Float, val saturation: Float)
+data class Accent(val hue: Float, val saturation: Float, val second: Float? = null)
 
 fun hsl(h: Float, s: Float, l: Float) = Color.hsl(((h % 360) + 360) % 360, s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
 
@@ -127,25 +120,6 @@ private fun monochrome(dark: Boolean, black: Boolean): ColorScheme {
     }
 }
 
-/** Extracts the dominant accent from cover art. */
-@Composable
-private fun artworkAccent(url: String?, fallback: Accent): Accent {
-    val context = LocalContext.current
-    var accent by remember { mutableStateOf<Accent?>(null) }
-    LaunchedEffect(url) {
-        if (url == null) {
-            accent = null
-            return@LaunchedEffect
-        }
-        val request = ImageRequest.Builder(context).data(url).size(128).allowHardware(false).build()
-        val bitmap = (context.imageLoader.execute(request).drawable as? BitmapDrawable)?.bitmap ?: return@LaunchedEffect
-        val palette = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Palette.from(bitmap).generate() }
-        val swatch = palette.vibrantSwatch ?: palette.lightVibrantSwatch ?: palette.mutedSwatch ?: palette.dominantSwatch
-        accent = swatch?.hsl?.let { Accent(it[0], it[1].coerceIn(0.12f, 0.75f)) }
-    }
-    return accent ?: fallback
-}
-
 @Composable
 fun CadenceTheme(settings: Settings, artUrl: String?, content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -155,17 +129,24 @@ fun CadenceTheme(settings: Settings, artUrl: String?, content: @Composable () ->
         ThemeMode.LIGHT -> false
         else -> true
     }
+    val follows = named == null && settings.accent == AccentSource.ARTWORK
     val custom = Accent(settings.accentHue, settings.accentSaturation)
-    val art = artworkAccent(artUrl.takeIf { settings.accent == AccentSource.ARTWORK }, custom)
-    val accent = if (settings.accent == AccentSource.ARTWORK) art else custom
+    val song = songAccent(artUrl.takeIf { follows }, settings.plus.songColorStrength)
+    val useWallpaper = named == null && Build.VERSION.SDK_INT >= 31 &&
+        // With nothing playing, "follow the song" falls back to your wallpaper.
+        (settings.accent == AccentSource.WALLPAPER || (follows && song == null))
+    val accent = if (follows) song ?: timeOfDayAccent() else custom
 
     val target = if (named != null) {
         named.scheme()
-    } else if (settings.accent == AccentSource.WALLPAPER && Build.VERSION.SDK_INT >= 31) {
+    } else if (useWallpaper && Build.VERSION.SDK_INT >= 31) {
         val dynamic = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         if (settings.theme == ThemeMode.BLACK) dynamic.copy(background = Color.Black, surface = Color.Black) else dynamic
     } else {
-        scheme(accent, dark, settings.theme == ThemeMode.BLACK)
+        val base = scheme(accent, dark, settings.theme == ThemeMode.BLACK)
+        val second = song?.second
+        // A second colour from the cover keeps two-tone artwork two-tone.
+        if (follows && second != null) base.copy(tertiary = hsl(second, accent.saturation * 0.85f, if (dark) 0.76f else 0.4f)) else base
     }
 
     // Applied at once: animating the scheme recomposed every screen on every frame.

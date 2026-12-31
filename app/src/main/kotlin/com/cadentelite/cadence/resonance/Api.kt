@@ -161,6 +161,11 @@ class CadenceApi(private val graph: Graph) {
         forget()
     }
 
+    suspend fun emailCodeRequest(email: String) = send("POST", "auth/magic/request") { put("email", email) }
+
+    suspend fun emailSignIn(email: String, code: String, totp: String): AuthReply =
+        post<AuthReply>("auth/magic/consume") { put("email", email); put("code", code); put("totp", totp); put("device", device()) }.also(::keep)
+
     // ---- Cloud backup, encrypted on the phone with a passphrase the server never sees ----
 
     suspend fun uploadBackup(passphrase: String) {

@@ -1,5 +1,7 @@
 package com.cadentelite.cadence.playback
 
+import com.cadentelite.cadence.settings.PeqBand
+import com.cadentelite.cadence.settings.PeqType
 import com.cadentelite.cadence.settings.Settings
 import kotlin.math.PI
 import kotlin.math.abs
@@ -40,11 +42,14 @@ class SoundEngine {
         val compressor: Float = 0f,
         val warmth: Float = 0f,
         val vocal: Float = 0f,
+        val punch: Float = 0f,
+        val sub: Float = 0f,
+        val parametric: List<PeqBand> = emptyList(),
     ) {
-        val filtered: Boolean get() = bands?.any { it != 0f } == true || bassDb != 0f || trebleDb != 0f
+        val filtered: Boolean get() = bands?.any { it != 0f } == true || bassDb != 0f || trebleDb != 0f || parametric.isNotEmpty()
         val neutral: Boolean
             get() = gain == 1f && !mono && balance == 0f && !spatial && crossfeed == 0f && !stable &&
-                hiss == 0f && clarity == 0f && bass == 0f && width == 1f && !filtered && compressor == 0f && vocal == 0f && warmth == 0f
+                hiss == 0f && clarity == 0f && bass == 0f && width == 1f && !filtered && compressor == 0f && vocal == 0f && warmth == 0f && punch == 0f && sub == 0f
 
         companion object {
             fun from(s: Settings) = Params(
@@ -59,6 +64,9 @@ class SoundEngine {
                 q = s.studioQ.coerceIn(0.3f, 6f),
                 bassDb = s.bassShelfDb.coerceIn(-12f, 12f), trebleDb = s.trebleShelfDb.coerceIn(-12f, 12f),
                 compressor = s.compressor.coerceIn(0f, 1f), vocal = s.vocalReduce.coerceIn(0f, 1f), warmth = s.plus.warmth.coerceIn(0f, 1f),
+                punch = s.plus.punch.coerceIn(0f, 1f), sub = s.plus.subBass.coerceIn(0f, 1f),
+                // A flat bell does nothing, so it costs nothing.
+                parametric = s.plus.parametric.take(10).filter { it.gainDb != 0f || it.type == PeqType.LOW_PASS || it.type == PeqType.HIGH_PASS },
             )
         }
     }
@@ -120,6 +128,18 @@ class SoundEngine {
     private fun lowPass(hz: Float) = (1 - exp(-2.0 * PI * hz / rate)).toFloat()
     private fun time(seconds: Float) = (1 - exp(-1.0 / (seconds * rate))).toFloat()
 
+    private var aBeat = 0f
+    private var aFastUp = 0f
+    private var aSlowUp = 0f
+    private var aFall = 0f
+    private var beatL = 0f
+    private var beatR = 0f
+    private var amplitude = 0f
+    private var fast = 0f
+    private var slow = 0f
+    private var subL = 0f
+    private var subR = 0f
+
     private var filtersFor: Params? = null
     private var filters: Array<Biquad> = emptyArray()
     private var compEnv = 0f
@@ -133,6 +153,7 @@ class SoundEngine {
         if (p.bassDb != 0f) list.add(Biquad.shelf(rate, 120f, p.bassDb, high = false))
         if (p.trebleDb != 0f) list.add(Biquad.shelf(rate, 6000f, p.trebleDb, high = true))
         // Keep the running state when only the gains moved, so dragging a slider never clicks.
+        p.parametric.forEach { band -> if (band.hz < rate * 0.45f) list.add(Biquad.of(rate, band)) }
         if (list.size == filters.size) list.forEachIndexed { i, f -> f.adopt(filters[i]) }
         filters = list.toTypedArray()
         filtersFor = p
@@ -154,6 +175,10 @@ class SoundEngine {
         aPower = time(0.4f)
         aLevel = time(0.8f)
         aPeakRelease = time(0.15f)
+        aBeat = lowPass(160f)
+        aFastUp = time(0.001f)
+        aSlowUp = time(0.03f)
+        aFall = time(0.09f)
         delayL = FloatArray(rate / 500 + 4)
         delayR = FloatArray(delayL.size)
         roomL = FloatArray(rate * 37 / 1000 + 1)
@@ -171,6 +196,7 @@ class SoundEngine {
         crossL = 0f; crossR = 0f; shadowL = 0f; shadowR = 0f; bassL = 0f; bassR = 0f; bassL2 = 0f; bassR2 = 0f
         airL = 0f; airR = 0f; hissL = 0f; hissR = 0f; hissEnv = 0f; power = 0f; leveller = 1f; peakGain = 1f
         at = 0; roomAt = 0
+        beatL = 0f; beatR = 0f; amplitude = 0f; fast = 0f; slow = 0f; subL = 0f; subR = 0f
     }
 
     /** Soft, slightly asymmetric saturation on the 16 bit scale: adds harmonics, never clips harder. */
@@ -179,6 +205,12 @@ class SoundEngine {
         val drive = 1f + amount * 1.6f
         val shaped = (kotlin.math.tanh(n * drive + 0.08f * amount) - kotlin.math.tanh(0.08f * amount)) / kotlin.math.tanh(drive)
         return (n + (shaped - n) * amount) * 32768f
+    }
+
+    private fun harmonics(x: Float): Float {
+        val n = x / 32768f
+        // Even and odd harmonics of the low band, with the fundamental taken back out.
+        return (kotlin.math.tanh(n * 4f + n * abs(n) * 4f) / 4f - n) * 32768f
     }
 
     fun process(inL: Float, inR: Float) {
@@ -231,6 +263,26 @@ class SoundEngine {
             bassR += aBass * (r - bassR); bassR2 += aBass * (bassR - bassR2)
             l += bassL2 * p.bass * 1.1f
             r += bassR2 * p.bass * 1.1f
+        }
+        if (p.sub > 0f) {
+            // Adds harmonics of the deepest notes, so small speakers and earbuds can suggest them too.
+            subL += aBass * (l - subL)
+            subR += aBass * (r - subR)
+            l += (harmonics(subL) * 0.8f + subL * 0.45f) * p.sub
+            r += (harmonics(subR) * 0.8f + subR * 0.45f) * p.sub
+        }
+        if (p.punch > 0f) {
+            // Transient shaper: lifts the start of each kick and snare, leaves the sustain alone.
+            beatL += aBeat * (l - beatL)
+            beatR += aBeat * (r - beatR)
+            // Amplitude first, so a held bass note reads as level rather than as a stream of hits.
+            val hit = max(abs(beatL), abs(beatR))
+            amplitude = max(hit, amplitude - aFall * amplitude)
+            fast += (if (amplitude > fast) aFastUp else aFall) * (amplitude - fast)
+            slow += (if (amplitude > slow) aSlowUp else aFall) * (amplitude - slow)
+            val attack = ((fast - slow * 1.12f) / (slow + 400f)).coerceIn(0f, 1.4f) * p.punch
+            l += beatL * attack * 1.3f + (l - beatL) * attack * 0.25f
+            r += beatR * attack * 1.3f + (r - beatR) * attack * 0.25f
         }
         if (p.clarity > 0f) {
             airL += aAir * (l - airL)
@@ -343,6 +395,17 @@ class SoundEngine {
 
 /** RBJ cookbook filters, one state per channel. */
 class Biquad private constructor(private val b0: Float, private val b1: Float, private val b2: Float, private val a1: Float, private val a2: Float) {
+    /** Gain in dB at one frequency, for drawing the response curve. */
+    fun response(rate: Int, hz: Float): Float {
+        val w = 2 * PI * hz / rate
+        fun power(x: Double, y: Double, z: Double): Double {
+            val re = x + y * cos(w) + z * cos(2 * w)
+            val im = y * sin(w) + z * sin(2 * w)
+            return re * re + im * im
+        }
+        return (10 * kotlin.math.log10(max(1e-12, power(b0.toDouble(), b1.toDouble(), b2.toDouble()) / power(1.0, a1.toDouble(), a2.toDouble())))).toFloat()
+    }
+
     private var zl1 = 0f
     private var zl2 = 0f
     private var zr1 = 0f
@@ -375,6 +438,21 @@ class Biquad private constructor(private val b0: Float, private val b1: Float, p
             val w = 2 * PI * hz / rate
             val alpha = sin(w) / (2 * q)
             return of(1 + alpha * a, -2 * cos(w), 1 - alpha * a, 1 + alpha / a, -2 * cos(w), 1 - alpha / a)
+        }
+
+        fun of(rate: Int, band: PeqBand): Biquad {
+            val hz = band.hz.coerceIn(20f, 20_000f)
+            val q = band.q.coerceIn(0.2f, 12f)
+            val w = 2 * PI * hz / rate
+            val c = cos(w)
+            val alpha = sin(w) / (2 * q)
+            return when (band.type) {
+                PeqType.PEAK -> peak(rate, hz, q, band.gainDb.coerceIn(-18f, 18f))
+                PeqType.LOW_SHELF -> shelf(rate, hz, band.gainDb.coerceIn(-18f, 18f), high = false)
+                PeqType.HIGH_SHELF -> shelf(rate, hz, band.gainDb.coerceIn(-18f, 18f), high = true)
+                PeqType.LOW_PASS -> of((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + alpha, -2 * c, 1 - alpha)
+                PeqType.HIGH_PASS -> of((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + alpha, -2 * c, 1 - alpha)
+            }
         }
 
         fun shelf(rate: Int, hz: Float, gainDb: Float, high: Boolean): Biquad {

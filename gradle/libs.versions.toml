@@ -39,6 +39,7 @@ serialization = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", v
 coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version = "1.9.0" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version = "2.4.2" }
 newpipe = { module = "com.github.TeamNewPipe:NewPipeExtractor", version = "v0.27.2" }
+livekit = { module = "io.livekit:livekit-android", version = "2.12.3" }
 desugar = { module = "com.android.tools:desugar_jdk_libs_nio", version = "2.1.4" }
 junit = { module = "junit:junit", version = "4.13.2" }
 

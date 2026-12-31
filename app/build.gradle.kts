@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("CADENCE_VERSION_CODE")?.toIntOrNull() ?: 1000
-        versionName = System.getenv("CADENCE_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.00"
+        versionName = System.getenv("CADENCE_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.10"
         // Set the repository variable CADENCE_SERVER_URL so the app ships already connected to your server.
         buildConfigField("String", "RESONANCE_URL", "\"${System.getenv("CADENCE_SERVER_URL").orEmpty().filter { it != '"' && it != '\\' }}\"")
         buildConfigField("String", "SIGNER_SHA256", "\"${System.getenv("CADENCE_SIGNER_SHA256").orEmpty()}\"")
@@ -36,6 +36,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Phones are ARM; leaving out emulator libraries keeps the voice engine from doubling the download.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             signingConfig = signingConfigs.findByName("production") ?: signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -101,5 +103,6 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.haze)
     implementation(libs.newpipe)
+    implementation(libs.livekit)
     testImplementation(libs.junit)
 }

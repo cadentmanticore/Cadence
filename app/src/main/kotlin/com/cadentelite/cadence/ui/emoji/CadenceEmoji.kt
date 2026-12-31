@@ -47,36 +47,39 @@ import kotlin.math.sin
  * own loop, so they stay razor sharp at any size and add nothing to the download.
  * All drawing happens on a 100 x 100 grid.
  */
-val cadenceEmoji: List<String> = listOf(
+private val classic: List<String> = listOf(
     "smile", "joy", "wink", "love", "cool", "wow", "cry", "angry", "think", "sleep", "party",
     "heart", "fire", "star", "bolt", "clap", "note", "headphones", "vinyl", "wave", "moon", "crown", "gem", "logo",
-).map { ":cd_$it:" }
+)
 
-private val CODE = Regex(":cd_[a-z]+:")
-private val INK = Color(0xFF3A1D00)
+/** Everything Cadence can draw: the originals plus the packs in EmojiPacks.kt. */
+val cadenceEmoji: List<String> by lazy { (classic + extraEmoji.keys).distinct().map { ":cd_$it:" } }
 
-private fun DrawScope.ball(light: Color, mid: Color, dark: Color, center: Offset = Offset(50f, 50f), radius: Float = 44f) {
+internal val CODE = Regex(":cd_[a-z]+:")
+internal val INK = Color(0xFF3A1D00)
+
+internal fun DrawScope.ball(light: Color, mid: Color, dark: Color, center: Offset = Offset(50f, 50f), radius: Float = 44f) {
     drawOval(Color.Black.copy(alpha = 0.22f), Offset(center.x - radius * 0.72f, center.y + radius * 0.86f), Size(radius * 1.44f, radius * 0.24f))
     drawCircle(Brush.radialGradient(0f to light, 0.55f to mid, 1f to dark, center = center + Offset(-radius * 0.3f, -radius * 0.4f), radius = radius * 1.75f), radius, center)
     drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.75f), Color.Transparent), center.y - radius * 0.9f, center.y - radius * 0.35f), Offset(center.x - radius * 0.55f, center.y - radius * 0.9f), Size(radius * 1.1f, radius * 0.55f))
 }
 
-private fun DrawScope.face(angry: Boolean = false) =
+internal fun DrawScope.face(angry: Boolean = false) =
     if (angry) ball(Color(0xFFFFB199), Color(0xFFFF5A36), Color(0xFFB3160C)) else ball(Color(0xFFFFF3A8), Color(0xFFFFC928), Color(0xFFE5780A))
 
-private fun DrawScope.line(from: Offset, to: Offset, color: Color = INK, width: Float = 6f) = drawLine(color, from, to, width, StrokeCap.Round)
+internal fun DrawScope.line(from: Offset, to: Offset, color: Color = INK, width: Float = 6f) = drawLine(color, from, to, width, StrokeCap.Round)
 
-private fun DrawScope.arc(left: Float, top: Float, width: Float, height: Float, start: Float, sweep: Float, color: Color = INK, stroke: Float = 6f) =
+internal fun DrawScope.arc(left: Float, top: Float, width: Float, height: Float, start: Float, sweep: Float, color: Color = INK, stroke: Float = 6f) =
     drawArc(color, start, sweep, false, Offset(left, top), Size(width, height), style = Stroke(stroke, cap = StrokeCap.Round))
 
-private fun DrawScope.eyes(y: Float = 40f, blink: Float = 1f) {
+internal fun DrawScope.eyes(y: Float = 40f, blink: Float = 1f) {
     listOf(35f, 65f).forEach { x ->
         drawOval(INK, Offset(x - 6f, y - 8f * blink), Size(12f, 16f * blink))
         if (blink > 0.6f) drawCircle(Color.White, 2.4f, Offset(x - 2f, y - 4f))
     }
 }
 
-private fun DrawScope.shape(vararg points: Float, brush: Brush) {
+internal fun DrawScope.shape(vararg points: Float, brush: Brush) {
     val path = Path().apply {
         moveTo(points[0], points[1])
         for (i in 2 until points.size step 2) lineTo(points[i], points[i + 1])
@@ -85,19 +88,20 @@ private fun DrawScope.shape(vararg points: Float, brush: Brush) {
     drawPath(path, brush)
 }
 
-private fun heartPath(cx: Float, cy: Float, s: Float) = Path().apply {
+internal fun heartPath(cx: Float, cy: Float, s: Float) = Path().apply {
     moveTo(cx, cy + 0.42f * s)
     cubicTo(cx - 0.72f * s, cy - 0.02f * s, cx - 0.46f * s, cy - 0.58f * s, cx, cy - 0.2f * s)
     cubicTo(cx + 0.46f * s, cy - 0.58f * s, cx + 0.72f * s, cy - 0.02f * s, cx, cy + 0.42f * s)
     close()
 }
 
-private fun vertical(vararg colors: Long) = Brush.verticalGradient(colors.map { Color(it) }, 8f, 92f)
+internal fun vertical(vararg colors: Long) = Brush.verticalGradient(colors.map { Color(it) }, 8f, 92f)
 
 private fun DrawScope.paint(name: String, t: Float) {
     val wave = sin(t * 2 * PI).toFloat()
     val pulse = 1f + 0.07f * abs(wave)
     val blink = if (t in 0.46f..0.54f) (abs(t - 0.5f) * 25f).coerceAtLeast(0.12f) else 1f
+    extraEmoji[name]?.let { it(t); return }
     when (name) {
         "smile" -> { face(); eyes(blink = blink); arc(28f, 38f, 44f, 38f, 20f, 140f) }
         "joy" -> translate(0f, 2.5f * wave) {
@@ -266,7 +270,7 @@ fun EmojiText(text: String, style: TextStyle, modifier: Modifier = Modifier, ani
         return
     }
     if (codes.size <= 3 && CODE.replace(text, "").isBlank()) {
-        androidx.compose.foundation.layout.Row(modifier) { codes.forEach { Emoji(it.value, 64.dp, animate) } }
+        androidx.compose.foundation.layout.Row(modifier) { codes.forEach { BigEmoji(it.value, 72.dp, animate) } }
         return
     }
     val content = HashMap<String, InlineTextContent>()

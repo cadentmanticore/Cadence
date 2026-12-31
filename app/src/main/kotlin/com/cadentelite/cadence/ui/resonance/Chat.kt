@@ -1,6 +1,7 @@
 package com.cadentelite.cadence.ui.resonance
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Tune
@@ -65,7 +67,6 @@ import com.cadentelite.cadence.ui.LocalSettings
 import com.cadentelite.cadence.ui.TextPrompt
 import com.cadentelite.cadence.ui.emoji.Emoji
 import com.cadentelite.cadence.ui.emoji.EmojiText
-import com.cadentelite.cadence.ui.emoji.cadenceEmoji
 import com.cadentelite.cadence.ui.screens.SliderRow
 import com.cadentelite.cadence.ui.screens.SwitchRow
 import com.cadentelite.cadence.ui.screens.TopBar
@@ -96,6 +97,8 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
     var deleting by remember { mutableStateOf<Message?>(null) }
     var reporting by remember { mutableStateOf<Message?>(null) }
     var picker by remember { mutableStateOf(false) }
+    var polling by remember { mutableStateOf(false) }
+    var typedAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     var problem by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     val list = rememberLazyListState()
@@ -110,7 +113,7 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
                 runCatching { api.get<MessagePage>("channels/$channelId/messages") }
                     .onSuccess { page = it; problem = null }
                     .onFailure { problem = it.message }
-                delay(if (isRoom && roomVersion != null) 30_000 else 3_000)
+                delay(if (isRoom && roomVersion != null) 6_000 else 3_000)
             }
         }
     }
@@ -165,15 +168,24 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
         }
     }
 
+    if (polling) NewPoll({ polling = false }) { question, options, multi ->
+        act {
+            api.send("POST", "channels/$channelId/polls") { put("question", question); put("options", jsonStrings(options)); put("multi", multi); put("commandId", UUID.randomUUID().toString()) }
+            refresh++
+        }
+    }
     selected?.let { m ->
         ModalBottomSheet(onDismissRequest = { selected = null }) {
+            // The picker plus actions can be taller than a small phone.
+            androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             FlowRow(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                (plus.quickReactions + cadenceEmoji).distinct().forEach { code ->
+                plus.quickReactions.forEach { code ->
                     Box(Modifier.springClick { selected = null; act { api.send("POST", "messages/${m.id}/reactions") { put("emoji", code) }; refresh++ } }) {
                         Emoji(code, 40.dp, plus.animatedEmoji)
                     }
                 }
             }
+            com.cadentelite.cadence.ui.emoji.EmojiPicker(plus.animatedEmoji) { code -> selected = null; act { api.send("POST", "messages/${m.id}/reactions") { put("emoji", code) }; refresh++ } }
             val clipboard = LocalClipboardManager.current
             FlowRow(Modifier.fillMaxWidth().padding(16.dp).padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Reply") { replyTo = m; selected = null }
@@ -187,17 +199,18 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
                 if (!m.mine) Pill("Report") { reporting = m; selected = null }
             }
         }
+        }
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(if (kind == "dm") name else "#$name")
-        if (isRoom) RoomPanel(channelId, name, room?.takeIf { it.id == channelId })
+        if (isRoom) RoomPanel(channelId, name, kind == "stage", room?.takeIf { it.id == channelId })
         problem?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
         val pinned = page.messages.lastOrNull { it.pinned }
         if (pinned != null) Text("Pinned: ${pinned.body}", Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), maxLines = 1, style = MaterialTheme.typography.labelMedium)
         LazyColumn(Modifier.weight(1f), state = list, reverseLayout = true, contentPadding = PaddingValues(vertical = 10.dp)) {
             items(page.messages.asReversed(), key = { it.id }) { m ->
-                Bubble(m, open = { selected = m }) { emoji -> act { api.send("POST", "messages/${m.id}/reactions") { put("emoji", emoji) }; refresh++ } }
+                Bubble(m, open = { selected = m }, vote = { option -> act { api.send("POST", "messages/${m.id}/vote") { put("option", option) }; refresh++ } }) { emoji -> act { api.send("POST", "messages/${m.id}/reactions") { put("emoji", emoji) }; refresh++ } }
             }
             if (page.messages.isEmpty()) item { Card { Text("No messages yet. Say something.") } }
         }
@@ -206,18 +219,26 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
                 Text("Replying to ${m.author?.name}: ${m.body}   ×", maxLines = 1, style = MaterialTheme.typography.labelMedium)
             }
         }
+        if (page.typing.isNotEmpty()) Text(
+            "${page.typing.joinToString()} ${if (page.typing.size == 1) "is" else "are"} typing…",
+            Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+        )
         AnimatedVisibility(picker) {
-            LazyVerticalGrid(GridCells.Adaptive(48.dp), Modifier.fillMaxWidth().widthIn(max = 600.dp).size(width = 400.dp, height = 160.dp).padding(horizontal = 8.dp)) {
-                items(cadenceEmoji) { code ->
-                    Box(Modifier.size(48.dp).springClick { draft += code }, contentAlignment = Alignment.Center) { Emoji(code, 36.dp, plus.animatedEmoji) }
-                }
-            }
+            com.cadentelite.cadence.ui.emoji.EmojiPicker(plus.animatedEmoji) { code -> draft += code }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp).padding(bottom = LocalBottomSpace.current), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { picker = !picker }) { Icon(Icons.Rounded.EmojiEmotions, "Emoji") }
+            IconButton(onClick = { polling = true }) { Icon(Icons.Rounded.BarChart, "New poll") }
             IconButton(onClick = { send(withSong = true) }) { Icon(Icons.Rounded.MusicNote, "Attach the current song at this moment") }
             OutlinedTextField(
-                draft, { draft = it.take(2000) }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 5, shape = RoundedCornerShape(28.dp),
+                draft, {
+                    draft = it.take(2000)
+                    val now = System.currentTimeMillis()
+                    if (plus.shareTyping && it.isNotBlank() && now - typedAt > 3_000) {
+                        typedAt = now
+                        act { runCatching { api.send("POST", "channels/$channelId/typing") } }
+                    }
+                }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 5, shape = RoundedCornerShape(28.dp),
                 keyboardOptions = KeyboardOptions(imeAction = if (plus.enterSends) ImeAction.Send else ImeAction.Default),
                 keyboardActions = KeyboardActions(onSend = { send() }),
             )
@@ -228,7 +249,7 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Bubble(m: Message, open: () -> Unit, react: (String) -> Unit) {
+private fun Bubble(m: Message, open: () -> Unit, vote: (Int) -> Unit, react: (String) -> Unit) {
     val app = LocalApp.current
     val plus = LocalSettings.current.plus
     val colors = MaterialTheme.colorScheme
@@ -244,6 +265,7 @@ private fun Bubble(m: Message, open: () -> Unit, react: (String) -> Unit) {
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
                 m.reply?.let { Text("↪ @${it.handle}: ${it.body}", maxLines = 2, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+                m.poll?.let { poll -> Text(m.body, style = MaterialTheme.typography.titleMedium); PollView(poll, vote) }
                 m.anchor?.let { anchor ->
                     Row(
                         Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceContainerHighest).clickable {
@@ -260,7 +282,7 @@ private fun Bubble(m: Message, open: () -> Unit, react: (String) -> Unit) {
                         }
                     }
                 }
-                if (m.body.isNotEmpty()) EmojiText(m.body, MaterialTheme.typography.bodyLarge.copy(fontSize = plus.chatTextSize.sp, lineHeight = (plus.chatTextSize * 1.4f).sp), animate = plus.animatedEmoji)
+                if (m.body.isNotEmpty() && m.poll == null) EmojiText(m.body, MaterialTheme.typography.bodyLarge.copy(fontSize = plus.chatTextSize.sp, lineHeight = (plus.chatTextSize * 1.4f).sp), animate = plus.animatedEmoji)
                 if (plus.chatTimes) Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.at)) + if (m.edited) " · edited" else "", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
             if (m.reactions.isNotEmpty()) FlowRow(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -279,7 +301,7 @@ private fun Bubble(m: Message, open: () -> Unit, react: (String) -> Unit) {
 }
 
 @Composable
-private fun RoomPanel(id: Int, name: String, room: ActiveRoom?) {
+private fun RoomPanel(id: Int, name: String, stage: Boolean, room: ActiveRoom?) {
     val app = LocalApp.current
     val rooms = app.graph.rooms
     val settings = LocalSettings.current
@@ -328,6 +350,7 @@ private fun RoomPanel(id: Int, name: String, room: ActiveRoom?) {
             IconButton(onClick = { sound = true }) { Icon(Icons.Rounded.Tune, "Room sound and settings") }
         }
         room.problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        VoiceControls(id, stage, room)
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { state.listeners.take(8).forEach { Avatar(it, 30.dp) } }
         FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (leads) Pill(if (state.playing) "Pause" else "Play", filled = true) { if (state.playing) app.player.pause() else app.player.resume() }

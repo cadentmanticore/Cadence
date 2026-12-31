@@ -39,6 +39,7 @@ class Rooms(private val graph: Graph) {
     fun join(id: Int, name: String) {
         if (mutable.value?.id == id) return
         leave()
+        graph.lan.stop()
         mutable.value = ActiveRoom(id, name)
         appliedRev = -1
         loadedTrack = null
@@ -182,6 +183,7 @@ class Rooms(private val graph: Graph) {
         job = null
         mutable.value = null
         useRoomSound(false)
+        graph.voice.leave()
         graph.player.setSpeed(graph.settings.value.speed)
         graph.scope.launch(Dispatchers.IO) { runCatching { graph.api.send("DELETE", "rooms/${room.id}") } }
     }

@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark"), BLACK("Pure black") }
-@Serializable enum class AccentSource(val label: String) { ARTWORK("Artwork"), WALLPAPER("Wallpaper"), CUSTOM("Custom") }
+@Serializable enum class AccentSource(val label: String) { ARTWORK("Playing song"), WALLPAPER("Wallpaper"), CUSTOM("Custom") }
 @Serializable enum class NavStyle(val label: String) { FLOATING("Floating pill"), DOCKED("Docked") }
 @Serializable enum class PlayerStyle(val label: String) { CLASSIC("Classic"), IMMERSIVE("Immersive"), COMPACT("Minimal") }
 @Serializable enum class PlayerBackground(val label: String) { GRADIENT("Gradient"), BLUR("Blurred art"), AURORA("Aurora"), SOLID("Solid") }
@@ -213,7 +213,7 @@ data class Extra(
 data class Settings(
     // Appearance
     val theme: ThemeMode = ThemeMode.BLACK,
-    val accent: AccentSource = AccentSource.CUSTOM,
+    val accent: AccentSource = AccentSource.ARTWORK,
     val accentHue: Float = 0f,
     val accentSaturation: Float = 0f,
     val cornerRadius: Float = 20f,
@@ -547,7 +547,14 @@ class SettingsStore(private val context: Context, private val scope: CoroutineSc
         migrate(raw?.let { runCatching { json.decodeFromString<Settings>(it) }.getOrNull() } ?: Settings())
 
     /** Settings written by older releases gain the lyrics providers added since. */
-    private fun migrate(s: Settings): Settings = monochrome(older(s))
+    private fun migrate(s: Settings): Settings = songColors(monochrome(older(s)))
+
+    /** 1.10: the untouched black and white default now takes its colour from the song. */
+    private fun songColors(s: Settings): Settings {
+        if (s.schema >= 1100) return s
+        val untouched = s.paletteId == "dynamic" && s.accent == AccentSource.CUSTOM && s.accentSaturation == 0f
+        return s.copy(schema = 1100, accent = if (untouched) AccentSource.ARTWORK else s.accent)
+    }
 
     /** 1.00 moves the old purple default to black and white. A theme you picked yourself is kept. */
     private fun monochrome(s: Settings): Settings {

@@ -9,6 +9,11 @@ import kotlinx.serialization.Serializable
 @Serializable enum class ErrorAction(val label: String) { SKIP("Play the next song"), STOP("Stop"), STAY("Stay on this song") }
 @Serializable enum class LogLevel(val label: String) { ERROR("Errors"), WARN("Warnings"), INFO("Info"), DEBUG("Debug") }
 
+@Serializable enum class PeqType(val label: String) { PEAK("Bell"), LOW_SHELF("Low shelf"), HIGH_SHELF("High shelf"), LOW_PASS("Low cut-off"), HIGH_PASS("High cut-off") }
+
+/** One band of the parametric equaliser. */
+@Serializable data class PeqBand(val hz: Float = 1000f, val gainDb: Float = 0f, val q: Float = 1f, val type: PeqType = PeqType.PEAK)
+
 /** Settings added in 1.00. Nested so the main class stays under the JVM argument limit. */
 @Serializable
 data class Plus(
@@ -61,4 +66,12 @@ data class Plus(
     val quickReactions: List<String> = listOf(":cd_heart:", ":cd_fire:", ":cd_joy:", ":cd_clap:", ":cd_note:", ":cd_wow:"),
     val confirmDeletes: Boolean = true,
     val blockResonanceScreenshots: Boolean = false,
+    // Added in 1.10
+    val songColorStrength: Float = 1f,
+    val soundPreset: String = "Reference",
+    val punch: Float = 0f,
+    val subBass: Float = 0f,
+    val dither: Boolean = true,
+    val parametric: List<PeqBand> = emptyList(),
+    val shareTyping: Boolean = true,
 )

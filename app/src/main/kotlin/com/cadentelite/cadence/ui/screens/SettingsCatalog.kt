@@ -117,6 +117,7 @@ val settingsEntries: List<Entry> = buildList {
     add(choice("appearance", "Dynamic colors", "Color comes from", AccentSource.entries.filter { it != AccentSource.WALLPAPER || Build.VERSION.SDK_INT >= 31 }, { it.label }, "accent material you", dynamic, { it.accent }) { copy(accent = it) })
     add(slider("appearance", "Dynamic colors", "Accent hue", 0f..360f, { "${it.toInt()}°" }, "color", show = dynamic, get = { it.accentHue }) { copy(accentHue = it, accent = AccentSource.CUSTOM) })
     add(slider("appearance", "Dynamic colors", "Accent strength", 0f..1f, pct, "saturation", show = dynamic, get = { it.accentSaturation }) { copy(accentSaturation = it) })
+    add(slider("appearance", "Dynamic colors", "Song colour strength", 0.3f..1.5f, pct, "artwork adaptive theme", show = { dynamic(it) && it.accent == com.cadentelite.cadence.settings.AccentSource.ARTWORK }, get = { it.plus.songColorStrength }) { plus { copy(songColorStrength = it) } })
     add(slider("appearance", "Shape and type", "Corner roundness", 0f..36f, whole, "radius", get = { it.cornerRadius }) { copy(cornerRadius = it) })
     add(choice("appearance", "Shape and type", "Font", AppFont.entries, { it.label }, "typography typeface", get = { it.appFont }) { copy(appFont = it) })
     add(slider("appearance", "Shape and type", "Text thickness", -100f..100f, { if (it == 0f) "Standard" else "%+d".format(it.toInt()) }, "font weight bold", steps = 3, live = false, get = { it.textWeight.toFloat() }) { copy(textWeight = it.toInt()) })
@@ -243,6 +244,13 @@ val settingsEntries: List<Entry> = buildList {
     }
 
     // Audio
+    add(block("together", "Nearby", "Listen together nearby", "lan wifi hotspot offline party local share host join") { _, _ -> Nearby() })
+    add(block("audio", "Beat studio", "Sound preset", "punch club deep vocal night headphones beat quality") { s, u -> SoundPresets(s, u) })
+    add(slider("audio", "Beat studio", "Beat punch", 0f..1f, { if (it == 0f) "Off" else "${(it * 100).toInt()}%" }, "transient kick drum snare attack", get = { it.plus.punch }) { plus { copy(punch = it, soundPreset = "Custom") } })
+    add(slider("audio", "Beat studio", "Sub harmonics", 0f..1f, { if (it == 0f) "Off" else "${(it * 100).toInt()}%" }, "low bass 808 small speakers", get = { it.plus.subBass }) { plus { copy(subBass = it, soundPreset = "Custom") } })
+    add(block("audio", "Beat studio", "Parametric equaliser", "peq bands frequency q shelf filter curve") { s, u -> ParametricEq(s, u) })
+    add(toggle("audio", "Beat studio", "Dithered output", "Keeps quiet detail clean after processing", "tpdf bit depth noise", get = { it.plus.dither }) { plus { copy(dither = it) } })
+
     add(toggle("audio", "Studio", "Stable volume", "Keeps quiet and loud songs at a steady level", "loudness leveller night", get = { it.stableVolume }) { copy(stableVolume = it) })
     add(slider("audio", "Studio", "Stable volume strength", 0.1f..1f, pct, show = { it.stableVolume }, get = { it.stableStrength }) { copy(stableStrength = it) })
     add(slider("audio", "Studio", "Hiss reduction", 0f..1f, { if (it == 0f) "Off" else "${(it * 100).toInt()}%" }, "noise cancellation clean old recordings", get = { it.hissReduction }) { copy(hissReduction = it) })

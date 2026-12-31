@@ -66,9 +66,9 @@ jobs:
           CADENCE_KEY_ALIAS: ${{ secrets.CADENCE_KEY_ALIAS }}
           CADENCE_KEY_PASSWORD: ${{ secrets.CADENCE_KEY_PASSWORD }}
         run: |
-          # 1.00 installs over earlier builds because the version code keeps rising.
+          # 1.10 installs over earlier builds because the version code keeps rising.
           export CADENCE_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
-          export CADENCE_VERSION_NAME=1.00
+          export CADENCE_VERSION_NAME=1.10
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export CADENCE_VERSION_NAME="$GITHUB_REF_NAME"; fi
           gradle assembleRelease --stacktrace
           mkdir -p dist-apk

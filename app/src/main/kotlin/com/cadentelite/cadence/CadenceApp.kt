@@ -61,6 +61,8 @@ class Graph(val context: Context) {
     val caster by lazy { com.cadentelite.cadence.cast.Caster(this) }
     val vault = com.cadentelite.cadence.security.Vault(context)
     val api = com.cadentelite.cadence.resonance.CadenceApi(this)
+    val lan by lazy { com.cadentelite.cadence.lan.LanParty(this) }
+    val voice by lazy { com.cadentelite.cadence.resonance.Voice(this) }
     val rooms = com.cadentelite.cadence.resonance.Rooms(this)
 
     val mediaCache by lazy {

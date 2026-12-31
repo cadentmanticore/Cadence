@@ -399,7 +399,7 @@ class PlaybackService : MediaLibraryService() {
                 if (!player.playWhenReady) out.pause()
                 if (mix >= 1f || !player.playWhenReady) endFade()
             }
-            player.volume = (normalizeGain * fadeGain * sleepGain).coerceIn(0f, 1f)
+            player.volume = (normalizeGain * fadeGain * sleepGain * com.cadentelite.cadence.resonance.VoiceDuck.gain).coerceIn(0f, 1f)
         }
     }
 

@@ -331,10 +331,12 @@ fun SpaceScreen(id: Int) {
                         Card(onClick = { app.navigate(chatRoute(c.id, c.kind, c.name)) }) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Emoji(icon, 34.dp, animate = false)
-                                Column { Text(c.name, style = MaterialTheme.typography.titleLarge); if (c.topic.isNotBlank()) Text(c.topic, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                Column(Modifier.weight(1f)) { Text(c.name, style = MaterialTheme.typography.titleLarge); if (c.topic.isNotBlank()) Text(c.topic, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                if (c.unread > 0) Pill(if (c.unread > 99) "99+" else "${c.unread}", true) { app.navigate(chatRoute(c.id, c.kind, c.name)) }
                             }
                         }
                     }
+                    item { Events(id, manages) }
                     if (manages) item { Pills(listOf("text", "forum", "listening", "stage", "announce"), "", { "+ $it" }) { adding = it } }
                     item { Eyebrow("${space.members.size} members", Modifier.padding(start = 24.dp, top = 18.dp, bottom = 6.dp)) }
                     items(space.members) { m ->

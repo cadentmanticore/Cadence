@@ -10,7 +10,22 @@ import java.nio.ByteBuffer
 class SpaceProcessor : BaseAudioProcessor() {
     private val engine = SoundEngine()
 
+    @Volatile private var dither = true
+    private var seed = 0x2545F491
+
+    /** Triangular noise of one step, which turns rounding distortion into a faint steady floor. */
+    private fun noise(): Float {
+        fun next(): Float {
+            seed = seed xor (seed shl 13); seed = seed xor (seed ushr 17); seed = seed xor (seed shl 5)
+            return (seed ushr 8) / 16_777_216f
+        }
+        return next() - next()
+    }
+
+    private fun sample(v: Float): Short = kotlin.math.floor(v + 0.5f + if (dither) noise() else 0f).toInt().coerceIn(-32_768, 32_767).toShort()
+
     fun update(s: Settings) {
+        dither = s.plus.dither
         engine.params = SoundEngine.Params.from(s)
     }
 
@@ -29,8 +44,8 @@ class SpaceProcessor : BaseAudioProcessor() {
         engine.configure(inputAudioFormat.sampleRate)
         while (inputBuffer.remaining() >= 4) {
             engine.process(inputBuffer.short.toFloat(), inputBuffer.short.toFloat())
-            output.putShort(engine.left.toInt().toShort())
-            output.putShort(engine.right.toInt().toShort())
+            output.putShort(sample(engine.left))
+            output.putShort(sample(engine.right))
         }
         output.flip()
     }

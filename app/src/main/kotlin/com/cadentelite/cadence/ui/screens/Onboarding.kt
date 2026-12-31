@@ -191,7 +191,7 @@ fun Onboarding(graph: Graph) {
                     else -> step++
                 }
             }
-            Text("v1.00", Modifier.fillMaxWidth().padding(top = 10.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            Text("v${com.cadentelite.cadence.BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth().padding(top = 10.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
     }
 }

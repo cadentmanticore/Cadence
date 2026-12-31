@@ -33,3 +33,9 @@
 }
 # Widgets and services are named in the manifest; enums are stored in settings by name.
 -keepclassmembers enum com.cadentelite.cadence.** { *; }
+
+# LiveKit voice: WebRTC is called from native code and the protocol classes are read by reflection.
+-keep class livekit.** { *; }
+-keep class io.livekit.** { *; }
+-dontwarn org.webrtc.**
+-dontwarn livekit.**

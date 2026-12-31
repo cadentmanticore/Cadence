@@ -24,7 +24,7 @@ data class AuthReply(
 
 @Serializable data class SpaceInfo(val id: Int, val name: String, val about: String = "", val emoji: String = ":cd_note:", val builtin: Boolean = false, val visibility: String = "public", val role: String = "", val invite: String = "", val members: Int = 0)
 @Serializable data class Spaces(val mine: List<SpaceInfo> = emptyList(), val discover: List<SpaceInfo> = emptyList())
-@Serializable data class ChannelInfo(val id: Int, val name: String, val kind: String = "text", val topic: String = "", val slow: Int = 0, val lastSeq: Int = 0)
+@Serializable data class ChannelInfo(val id: Int, val name: String, val kind: String = "text", val topic: String = "", val slow: Int = 0, val lastSeq: Int = 0, val unread: Int = 0)
 @Serializable data class SpaceDetail(val id: Int, val name: String, val about: String = "", val emoji: String = "", val role: String = "member", val builtin: Boolean = false, val channels: List<ChannelInfo> = emptyList(), val members: List<User> = emptyList())
 
 @Serializable data class Anchor(val track: Track, val positionMs: Long = 0)
@@ -34,9 +34,16 @@ data class AuthReply(
 data class Message(
     val id: Int, val seq: Int, val body: String = "", val kind: String = "text", val anchor: Anchor? = null,
     val pinned: Boolean = false, val edited: Boolean = false, val at: Long = 0, val author: User? = null,
-    val mine: Boolean = false, val reply: Quote? = null, val reactions: List<Reaction> = emptyList(),
+    val mine: Boolean = false, val reply: Quote? = null, val reactions: List<Reaction> = emptyList(), val poll: Poll? = null,
 )
-@Serializable data class MessagePage(val version: Int = 0, val moderator: Boolean = false, val messages: List<Message> = emptyList())
+@Serializable data class MessagePage(val version: Int = 0, val moderator: Boolean = false, val messages: List<Message> = emptyList(), val typing: List<String> = emptyList())
+@Serializable data class PollOption(val text: String, val votes: Int = 0, val mine: Boolean = false)
+@Serializable data class Poll(val multi: Boolean = false, val options: List<PollOption> = emptyList())
+@Serializable data class SpaceEvent(val id: Int, val title: String, val about: String = "", val startsAt: Long = 0, val going: Int = 0, val joined: Boolean = false, val mine: Boolean = false)
+@Serializable data class SpaceEvents(val events: List<SpaceEvent> = emptyList())
+@Serializable data class VoiceTicket(val url: String = "", val token: String = "", val canPublish: Boolean = false)
+@Serializable data class MyEmail(val email: String = "")
+@Serializable data class ConsoleReply(val output: String = "")
 
 @Serializable data class Friends(val friends: List<User> = emptyList(), val requests: List<User> = emptyList(), val sent: List<User> = emptyList(), val blocked: List<User> = emptyList())
 @Serializable data class Dm(val id: Int, val lastSeq: Int = 0, val with: User)
@@ -49,7 +56,7 @@ data class RoomState(
     val positionMs: Long = 0, val playing: Boolean = false, val updatedMs: Long = 0, val serverMs: Long = 0,
     val queue: List<QueueItem> = emptyList(), val votes: Int = 0, val locked: Boolean = false,
     val everyoneControls: Boolean = false, val audio: Map<String, Float> = emptyMap(), val chatVersion: Int = 0,
-    val listeners: List<User> = emptyList(),
+    val listeners: List<User> = emptyList(), val hands: List<Int> = emptyList(), val speakers: List<Int> = emptyList(), val moderator: Boolean = false,
 )
 @Serializable data class LiveRoom(val id: Int, val name: String, val listeners: Int = 0, val track: Track? = null)
 @Serializable data class HomeFeed(val rooms: List<LiveRoom> = emptyList(), val motd: String = "")
