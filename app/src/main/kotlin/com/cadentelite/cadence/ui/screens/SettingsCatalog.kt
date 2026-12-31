@@ -39,11 +39,11 @@ val settingsPages: Map<String, Pair<String, String>> = linkedMapOf(
     "icons" to ("App icon" to "The Cadence mark in 24 colourways"),
     "layout" to ("Navigation & home" to "Tabs, home sections, lists"),
     "type" to ("Typography" to "Heading and lyric fonts, spacing, size"),
-    "player" to ("Player" to "Layout, mini player, notification"),
+    "player" to ("Player" to "Layout, mini player, notification, nerd stats"),
     "gestures" to ("Gestures" to "Swipes, taps and holds"),
     "lyrics" to ("Lyrics" to "Word by word, providers, translation"),
     "playback" to ("Playback" to "Queue, behaviour, skipping"),
-    "audio" to ("Audio" to "Studio sound, 8D, equalizer, nerd stats"),
+    "audio" to ("Audio" to "Studio sound, 8D, equalizer"),
     "auto" to ("Android Auto" to "Tabs, tiles, buttons, resume in the car"),
     "widgets" to ("Widgets" to "Make your own, plus ten ready widgets"),
     "aod" to ("Always-on screen" to "Drag-and-drop clock, art and lyrics"),
@@ -277,12 +277,12 @@ val settingsEntries: List<Entry> = buildList {
     add(slider("audio", "Speed", "Pitch", 0.5f..2f, { "%.2f×".format(it) }, "nightcore", get = { it.pitch }) { copy(pitch = it) })
     add(link("audio", "Equalizer", "Equalizer", "Presets, bands, bass, space and loudness", "equalizer", "eq bass boost virtualizer"))
 
-    add(toggle("audio", "Advanced: nerd stats", "Nerd stats on the player", "Codec, bitrate, buffer and more. Off by default", "debug technical", get = { it.nerdStats }) { copy(nerdStats = it) })
-    add(block("audio", "Advanced: nerd stats", "Nerd stats fields", "codec bitrate sample rate") { s, u ->
+    add(toggle("player", "Nerd stats", "Nerd stats on the player", "Codec, bitrate, buffer and more. Off by default", "debug technical", get = { it.nerdStats }) { copy(nerdStats = it) })
+    add(block("player", "Nerd stats", "Nerd stats fields", "codec bitrate sample rate") { s, u ->
         if (s.nerdStats) OrderEditor(NerdField.entries, s.nerdFields, { it.label }, minimum = 1) { v -> u { it.copy(nerdFields = v) } }
     })
-    add(slider("audio", "Advanced: nerd stats", "Panel opacity", 0.2f..1f, pct, "nerd", show = { it.nerdStats }, get = { it.nerdOpacity }) { copy(nerdOpacity = it) })
-    add(toggle("audio", "Advanced: nerd stats", "Show at the top", null, "nerd position", { it.nerdStats }, { it.nerdTop }) { copy(nerdTop = it) })
+    add(slider("player", "Nerd stats", "Panel opacity", 0.2f..1f, pct, "nerd", show = { it.nerdStats }, get = { it.nerdOpacity }) { copy(nerdOpacity = it) })
+    add(toggle("player", "Nerd stats", "Show at the top", null, "nerd position", { it.nerdStats }, { it.nerdTop }) { copy(nerdTop = it) })
 
     // Android Auto
     add(block("auto", "Car home", "Tabs in the car", "android auto order") { s, u ->
@@ -314,6 +314,9 @@ val settingsEntries: List<Entry> = buildList {
 
     // Sources
     add(choice("sources", "Search in", "Music source", MusicSource.entries, { it.label }, "provider soundcloud bandcamp youtube", get = { it.musicSource }) { copy(musicSource = it) })
+    add(toggle("sources", "Search in", "Switch source when rate limited", "If a source answers \"too many requests\", the next one is used for ten minutes", "rotate 429", get = { it.plus.rotateSources }) { v -> plus { copy(rotateSources = v) } })
+    add(choice("sources", "Quality by network", "Most on Wi-Fi", Quality.entries, { it.label }, "stream maximum", get = { it.plus.wifiQuality }) { v -> plus { copy(wifiQuality = v) } })
+    add(choice("sources", "Quality by network", "Most on mobile data", Quality.entries, { it.label }, "stream maximum cellular", get = { it.plus.mobileQuality }) { v -> plus { copy(mobileQuality = v) } })
     add(text("sources", "Content", "Content country", "US, GB, IN…", "Same as phone", keywords = "region", get = { it.region }) { copy(region = it.take(2).uppercase()) })
     add(text("sources", "Content", "Content language", "en, es, hi…", "Same as phone", get = { it.language }) { copy(language = it.take(5).lowercase()) })
     add(toggle("sources", "Content", "Hide explicit songs", "Skips them when building queues", get = { it.hideExplicit }) { copy(hideExplicit = it) })

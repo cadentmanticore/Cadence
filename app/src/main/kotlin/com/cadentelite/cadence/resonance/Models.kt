@@ -20,7 +20,7 @@ data class AuthReply(
     val needsTotp: Boolean = false, val pending: Boolean = false, val recoveryCodes: List<String> = emptyList(),
 )
 @Serializable data class DeviceCode(val flow: String, val userCode: String, val verificationUri: String, val interval: Int = 5)
-@Serializable data class ServerInfo(val name: String = "", val version: String = "", val github: Boolean = false, val motd: String = "")
+@Serializable data class ServerInfo(val name: String = "", val version: String = "", val github: Boolean = false, val motd: String = "", val claimed: Boolean = true, val owner: String = "", val passkeys: Boolean = false)
 
 @Serializable data class SpaceInfo(val id: Int, val name: String, val about: String = "", val emoji: String = ":cd_note:", val builtin: Boolean = false, val visibility: String = "public", val role: String = "", val invite: String = "", val members: Int = 0)
 @Serializable data class Spaces(val mine: List<SpaceInfo> = emptyList(), val discover: List<SpaceInfo> = emptyList())

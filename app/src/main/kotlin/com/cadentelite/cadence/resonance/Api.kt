@@ -50,7 +50,55 @@ class CadenceApi(private val graph: Graph) {
     private val account = MutableStateFlow<User?>(null)
     val me: StateFlow<User?> = account
 
-    val server: String get() = graph.settings.value.resonanceUrl.ifBlank { BuildConfig.RESONANCE_URL }
+    val server: String get() = graph.settings.value.resonanceUrl.ifBlank { BuildConfig.RESONANCE_URL.ifBlank { Directory.cached(graph.context) } }
+
+    val keychain = Keychain(object : Keys {
+        override fun get(key: String) = graph.vault.get(key)
+        override fun put(key: String, value: String) = graph.vault.put(key, value)
+    }) { server }
+
+    private var pinned: Pair<String, okhttp3.OkHttpClient>? = null
+
+    /** The normal client, or one that only trusts the certificate of a paired LAN server. */
+    fun client(): okhttp3.OkHttpClient {
+        val address = server.trimEnd('/')
+        val pin = graph.vault.get("pin@$address")
+        if (pin.isEmpty()) return graph.http
+        return pinned?.takeIf { it.first == pin }?.second ?: pinnedClient(graph.http, pin).also { pinned = pin to it }
+    }
+
+    fun pair(url: String, pin: String) {
+        graph.vault.put("pin@${url.trimEnd('/')}", pin)
+        setServer(url)
+    }
+
+    fun authorized(path: String): Request.Builder = Request.Builder().url("${serverBase(server)}/api/v1/$path")
+        .header("Authorization", "Bearer ${graph.vault.get(name("access"))}")
+
+    /** Keeps the current account signed in and makes room for another one. */
+    suspend fun addAccount() {
+        // Right after an upgrade from 1.10 the signed-in account has not been listed yet.
+        if (keychain.current.isEmpty()) loadMe()
+        graph.rooms.leave()
+        refreshing.withLock {
+            keychain.park()
+            account.value = null
+            graph.settings.update { it.plus { copy(role = "account") } }
+        }
+    }
+
+    suspend fun switchAccount(handle: String): Boolean {
+        graph.rooms.leave()
+        val switched = refreshing.withLock {
+            account.value = null
+            keychain.switchTo(handle)
+        }
+        if (switched) loadMe()
+        return switched
+    }
+
+    suspend fun signInWith(path: String, body: JsonObjectBuilder.() -> Unit): AuthReply =
+        post<AuthReply>(path) { body(); put("device", device()) }.also(::keep)
 
     // Tokens are bound to the address they came from, so changing the server never leaks them.
     private fun name(kind: String) = "$kind@$server"
@@ -72,10 +120,12 @@ class CadenceApi(private val graph: Graph) {
 
     private fun remember(user: User) {
         account.value = user
+        keychain.remember(user.handle)
         graph.settings.update { it.copy(extra = it.extra.copy(resonanceUser = user.handle, resonanceName = user.name)).plus { copy(role = user.role) } }
     }
 
     fun forget() {
+        keychain.drop()
         graph.vault.put(name("access"), "")
         graph.vault.put(name("refresh"), "")
         account.value = null
@@ -87,7 +137,7 @@ class CadenceApi(private val graph: Graph) {
         if (token.isNotEmpty()) request.header("Authorization", "Bearer $token")
         val payload = body?.toRequestBody("application/json".toMediaType())
         request.method(method, payload ?: if (method == "POST" || method == "PATCH") "{}".toRequestBody("application/json".toMediaType()) else null)
-        graph.http.newCall(request.build()).execute().use { it.code to it.body?.string().orEmpty() }
+        client().newCall(request.build()).execute().use { it.code to it.body?.string().orEmpty() }
     }
 
     private suspend fun renew(stale: String): Boolean = refreshing.withLock {

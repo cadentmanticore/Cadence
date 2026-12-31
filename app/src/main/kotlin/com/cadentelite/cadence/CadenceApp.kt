@@ -99,6 +99,7 @@ class CadenceApp : Application(), ImageLoaderFactory {
         }
         // A crash inside a room must not leave the room sound stuck on.
         graph.rooms.useRoomSound(false)
+        graph.scope.launch { com.cadentelite.cadence.resonance.Directory.refresh(graph) }
         graph.scope.launch { com.cadentelite.cadence.resonance.reportListening(graph) }
         graph.scope.launch { graph.backup.autoSnapshot() }
         graph.scope.launch { runCatching { graph.backup.syncChosenFile() } }

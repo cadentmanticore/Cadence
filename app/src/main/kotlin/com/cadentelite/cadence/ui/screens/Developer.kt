@@ -2,7 +2,6 @@ package com.cadentelite.cadence.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -53,23 +51,11 @@ import java.util.Date
 
 private val mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 18.sp, color = Color.White)
 
-private val lessons = listOf(
-    "1. Ask a question" to "get speed",
-    "2. Change something" to "set speed 1.1; get speed",
-    "3. Undo it" to "reset speed",
-    "4. Find settings" to "list lyrics",
-    "5. Control music" to "if playing : pause",
-    "6. Make a shortcut" to "alias night = set theme BLACK; set speed 0.95",
-    "7. Handle broken songs" to "rule 103 skip; set errorRetries 3",
-    "8. Repair" to "fix all; retry",
-    "All commands" to "help",
-)
-
 @Composable
 fun ConsoleScreen() {
     val app = LocalApp.current
-    val engine = remember { CadenceScript(AppConsoleHost(app)) }
-    val output = remember { mutableStateListOf("Cadence Script 1.00. Type help, or tap a lesson below.") }
+    val output = remember { mutableStateListOf("Cadence Script 1.00. Type help, or server help.") }
+    val engine = remember { CadenceScript(AppConsoleHost(app) { output += it }) }
     var input by remember { mutableStateOf("") }
     val list = rememberLazyListState()
     fun run(command: String) {
@@ -84,9 +70,6 @@ fun ConsoleScreen() {
         TopBar("Console")
         LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Color.Black), state = list, contentPadding = PaddingValues(16.dp)) {
             items(output) { Text(it, style = mono, color = if (it.startsWith("error")) Color(0xFFFF8A80) else Color.White) }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            lessons.forEach { (title, command) -> Pill(title) { input = command } }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp).padding(bottom = LocalBottomSpace.current)) {
             OutlinedTextField(

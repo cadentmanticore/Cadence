@@ -66,6 +66,10 @@ data class Plus(
     val quickReactions: List<String> = listOf(":cd_heart:", ":cd_fire:", ":cd_joy:", ":cd_clap:", ":cd_note:", ":cd_wow:"),
     val confirmDeletes: Boolean = true,
     val blockResonanceScreenshots: Boolean = false,
+    // Added in 1.00
+    val rotateSources: Boolean = true,
+    val wifiQuality: Quality = Quality.AUTO,
+    val mobileQuality: Quality = Quality.AUTO,
     // Added in 1.10
     val songColorStrength: Float = 1f,
     val soundPreset: String = "Reference",

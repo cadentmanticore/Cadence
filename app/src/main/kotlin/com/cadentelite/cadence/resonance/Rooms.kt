@@ -46,9 +46,11 @@ class Rooms(private val graph: Graph) {
         useRoomSound(true)
         job = graph.scope.launch {
             var sincePoll = 4
+            val live = Live(graph.api, id, "rooms/$id")
+            launch { live.run() }
             while (isActive) {
                 try {
-                    if (++sincePoll >= 4) {
+                    if (live.changed() || ++sincePoll >= (if (live.connected) 20 else 4)) {
                         sincePoll = 0
                         val sent = System.currentTimeMillis()
                         val state = graph.api.get<RoomState>("rooms/$id")

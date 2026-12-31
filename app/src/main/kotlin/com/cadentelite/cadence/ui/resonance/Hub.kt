@@ -75,7 +75,10 @@ fun ResonanceHome() {
                 Pill("You", modifier = Modifier.padding(horizontal = 8.dp)) { app.navigate("community/account") }
             }
         }
-        if (!signedIn) AuthScreen { generation++ } else Hub()
+        if (!signedIn) AuthScreen { generation++ } else {
+            PasskeyPrompt()
+            Hub()
+        }
     }
 }
 

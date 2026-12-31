@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("CADENCE_VERSION_CODE")?.toIntOrNull() ?: 1000
-        versionName = System.getenv("CADENCE_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.10"
+        versionName = System.getenv("CADENCE_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.00"
         // Set the repository variable CADENCE_SERVER_URL so the app ships already connected to your server.
         buildConfigField("String", "RESONANCE_URL", "\"${System.getenv("CADENCE_SERVER_URL").orEmpty().filter { it != '"' && it != '\\' }}\"")
         buildConfigField("String", "SIGNER_SHA256", "\"${System.getenv("CADENCE_SIGNER_SHA256").orEmpty()}\"")
@@ -104,5 +104,7 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.newpipe)
     implementation(libs.livekit)
+    implementation(libs.credentials)
+    implementation(libs.credentials.play)
     testImplementation(libs.junit)
 }

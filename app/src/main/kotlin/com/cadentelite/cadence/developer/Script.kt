@@ -21,6 +21,8 @@ interface ConsoleHost {
     fun clearLog()
     fun isPlaying(): Boolean
     fun isOnline(): Boolean
+    fun server(args: String): String = "error: not available here"
+    fun node(args: String): String = "error: not available here"
 }
 
 /**
@@ -52,6 +54,8 @@ class CadenceScript(private val host: ConsoleHost) {
             when (name) {
                 "help" -> HELP
                 "echo" -> rest
+                "server" -> host.server(rest)
+                "node" -> host.node(rest)
                 "get" -> get(rest)
                 "list" -> list(rest)
                 "set" -> set(rest.substringBefore(' '), rest.substringAfter(' ', ""))
@@ -176,7 +180,8 @@ class CadenceScript(private val host: ConsoleHost) {
         private val SECRET = Regex("(?i)password|token|secret|pinhash|apikey|key$|webhook|session")
         private val HIDDEN = setOf("appLock", "lockMethod", "lockAfterSeconds", "secureScreen", "updateRepo", "role", "developer", "resonanceUrl", "schema")
 
-        const val HELP = """get <name>            read a setting
+        const val HELP = """server help              set up, verify and publish Cadence servers
+get <name>            read a setting
 set <name> <value>    change a setting
 list [word]           find settings
 toggle <name>         flip on/off

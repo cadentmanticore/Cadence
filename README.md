@@ -1,4 +1,4 @@
-# Cadence 1.10 (Android)
+# Cadence 1.00 (Android)
 
 ## Build
 Push to GitHub: the existing workflow runs the tests and builds the APK.
@@ -19,3 +19,12 @@ over a copy signed with your own key.
 
 Voice needs a server with a LiveKit key. It joins muted and the music ducks while someone else talks.
 Android only; there is no desktop or web client.
+
+## New in 1.00
+Version re-baselined from 1.10; everything in 1.10 is still here. Because 1.00 is a lower number, the in-app updater will not
+offer it to 1.10 installs: install the APK by hand (it installs over 1.10 when signed with the same key).
+
+- Console: `server help` sets up, finds, verifies and publishes Cadence servers; `node on` offers this phone as an Always-On node.
+- Pair with a self-hosted server by scanning its QR code. Live updates use WebSocket, SSE, long polling, then polling.
+- Several Cadence accounts on one phone, passkeys, per network quality limits, source rotation when rate limited.
+- Nerd stats moved to Settings → Player.

@@ -21,7 +21,14 @@ import java.io.InputStream
 private const val CHUNK = 1L shl 20
 const val SONG_SCHEME = "cadence"
 
-fun prefersHigh(graph: Graph): Boolean = when (graph.settings.value.quality) {
+fun prefersHigh(graph: Graph): Boolean {
+    val metered = graph.context.getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered
+    val plus = graph.settings.value.plus
+    // A per network ceiling can only lower what the general setting would pick.
+    return (if (metered) plus.mobileQuality else plus.wifiQuality) != Quality.LOW && preferred(graph)
+}
+
+private fun preferred(graph: Graph): Boolean = when (graph.settings.value.quality) {
     Quality.HIGH -> true
     Quality.LOW -> false
     Quality.AUTO -> {

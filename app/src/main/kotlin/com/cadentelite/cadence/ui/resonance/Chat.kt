@@ -106,6 +106,9 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
     // The room revision check keeps an open chat cheap; a full page is fetched when something changed.
     val roomVersion = room?.takeIf { it.id == channelId }?.state?.chatVersion
     val owner = LocalLifecycleOwner.current
+    val live = remember(channelId) { com.cadentelite.cadence.resonance.Live(api, channelId, "channels/$channelId/messages") }
+    val socketTyping by live.typing.collectAsState()
+    LaunchedEffect(live) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { live.run() } }
     LaunchedEffect(channelId, refresh, roomVersion) {
         // Polling stops while the app is in the background.
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -113,7 +116,7 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
                 runCatching { api.get<MessagePage>("channels/$channelId/messages") }
                     .onSuccess { page = it; problem = null }
                     .onFailure { problem = it.message }
-                delay(if (isRoom && roomVersion != null) 6_000 else 3_000)
+                live.await(if (isRoom && roomVersion != null) 6_000 else 3_000)
             }
         }
     }
@@ -219,8 +222,9 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
                 Text("Replying to ${m.author?.name}: ${m.body}   ×", maxLines = 1, style = MaterialTheme.typography.labelMedium)
             }
         }
-        if (page.typing.isNotEmpty()) Text(
-            "${page.typing.joinToString()} ${if (page.typing.size == 1) "is" else "are"} typing…",
+        val writing = (page.typing + socketTyping.filterValues { it > System.currentTimeMillis() }.keys).distinct()
+        if (writing.isNotEmpty()) Text(
+            "${writing.joinToString()} ${if (writing.size == 1) "is" else "are"} typing…",
             Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
         )
         AnimatedVisibility(picker) {
@@ -236,7 +240,7 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
                     val now = System.currentTimeMillis()
                     if (plus.shareTyping && it.isNotBlank() && now - typedAt > 3_000) {
                         typedAt = now
-                        act { runCatching { api.send("POST", "channels/$channelId/typing") } }
+                        if (!live.sendTyping()) act { runCatching { api.send("POST", "channels/$channelId/typing") } }
                     }
                 }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 5, shape = RoundedCornerShape(28.dp),
                 keyboardOptions = KeyboardOptions(imeAction = if (plus.enterSends) ImeAction.Send else ImeAction.Default),

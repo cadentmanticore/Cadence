@@ -142,6 +142,19 @@ class MainActivity : FragmentActivity() {
 
     private fun openLink(uri: Uri) {
         if (uri.scheme == "cadence") {
+            if (uri.host == "pair") {
+                val pairing = com.cadentelite.cadence.resonance.parsePairing(uri.toString()) ?: return
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Connect to this server?")
+                    .setMessage("${pairing.url}\n\nOnly continue if you started this server or trust the person who showed you the code.")
+                    .setPositiveButton("Connect") { _, _ ->
+                        graph.api.pair(pairing.url, pairing.pin)
+                        pendingRoute.value = "together"
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+                return
+            }
             val target = uri.lastPathSegment
             if (target == "search" || target == "liked" || target == "recognize") pendingRoute.value = target
             return

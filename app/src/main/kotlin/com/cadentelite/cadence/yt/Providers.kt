@@ -27,6 +27,8 @@ class Providers(private val http: OkHttpClient, private val settings: () -> Sett
     private val agent = "Cadence/5.00 (Android music player)"
     private val prefixes = listOf("js:", "au:", "ia:", "rad:", "sub:")
 
+    private val rotation = Rotation(listOf(MusicSource.JIOSAAVN, MusicSource.AUDIUS, MusicSource.SOUNDCLOUD, MusicSource.BANDCAMP))
+
     fun handles(id: String) = prefixes.any { id.startsWith(it) }
 
     private fun get(url: String, params: List<Pair<String, String>> = emptyList()): JsonElement {
@@ -39,7 +41,22 @@ class Providers(private val http: OkHttpClient, private val settings: () -> Sett
         }
     }
 
-    suspend fun search(source: MusicSource, query: String): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun search(source: MusicSource, query: String): List<Track> {
+        val line = if (settings().plus.rotateSources) rotation.line(source) else listOf(source)
+        var failure: Exception? = null
+        for (next in line) {
+            try {
+                return searchOne(next, query)
+            } catch (e: Exception) {
+                if (!isRateLimit(e)) throw e
+                rotation.rest(next)
+                failure = e
+            }
+        }
+        throw failure ?: IOException("No source is available")
+    }
+
+    private suspend fun searchOne(source: MusicSource, query: String): List<Track> = withContext(Dispatchers.IO) {
         val found = when (source) {
             MusicSource.JIOSAAVN -> saavn(query)
             MusicSource.AUDIUS -> audius(query)

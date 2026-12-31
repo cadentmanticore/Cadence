@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.cadentelite.cadence.R
 import com.cadentelite.cadence.resonance.DeviceCode
+import com.cadentelite.cadence.resonance.passkeySignIn
 import com.cadentelite.cadence.ui.LocalApp
 import com.cadentelite.cadence.ui.LocalBottomSpace
 import com.cadentelite.cadence.ui.emoji.Emoji
@@ -184,6 +185,16 @@ fun AuthScreen(onDone: () -> Unit) {
         ) {
             Icon(painterResource(R.drawable.ic_github), null, Modifier.size(24.dp), tint = Color.Black)
             Text("  Continue with GitHub", style = MaterialTheme.typography.titleMedium, color = Color.Black)
+        }
+        val activity = androidx.compose.ui.platform.LocalContext.current
+        var info by remember { mutableStateOf<com.cadentelite.cadence.resonance.ServerInfo?>(null) }
+        LaunchedEffect(api.server) { info = runCatching { api.info() }.getOrNull() }
+        info?.takeIf { !it.claimed }?.let { Text("This server is new: its owner (${it.owner}) must continue with GitHub before anyone else can join.", color = MaterialTheme.colorScheme.error) }
+        if (info?.passkeys == true) Pill("Sign in with a passkey", modifier = Modifier.fillMaxWidth()) {
+            submit {
+                api.passkeySignIn(activity)
+                onDone()
+            }
         }
         Text("Your password travels only over HTTPS and is stored hashed.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

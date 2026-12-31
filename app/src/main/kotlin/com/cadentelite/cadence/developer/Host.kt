@@ -21,9 +21,13 @@ fun isOnline(context: android.content.Context): Boolean {
 }
 
 /** Connects Cadence Script to the running app. */
-class AppConsoleHost(private val app: AppActions) : ConsoleHost {
+class AppConsoleHost(private val app: AppActions, private val emit: (String) -> Unit = {}) : ConsoleHost {
     private val graph = app.graph
     private fun tree(s: Settings): JsonObject = graph.settings.json.encodeToJsonElement(Settings.serializer(), s).jsonObject
+
+    private val servers by lazy { ServerCommands(app.graph, emit) }
+    override fun server(args: String) = servers.run(args)
+    override fun node(args: String) = servers.node(args)
 
     override fun settings() = tree(graph.settings.value)
     override fun defaults() = tree(Settings())

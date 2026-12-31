@@ -16,10 +16,18 @@ object Errors {
         CadenceError("CAD-201", "Bad data", "The audio data is damaged or in an unknown container.", "Clear the cached copy.", "fix cache; retry"),
         CadenceError("CAD-301", "Cannot decode", "This phone cannot decode that format.", "Ask for AAC instead of Opus.", "set codec AAC; fix links; retry"),
         CadenceError("CAD-302", "Audio output", "The audio device refused to start.", "Turn off audio offload.", "set offload false; retry"),
+        CadenceError("CAD-401", "Signed out", "Your Cadence session ended (E_AUTH, E_EXPIRED, E_REFRESH).", "Sign in again.", "open resonance"),
+        CadenceError("CAD-429", "Slow down", "A server or music source received too many requests (E_RATE).", "Wait a minute, then retry.", "retry"),
+        CadenceError("CAD-503", "Server unavailable", "The Cadence server is in maintenance or missing a provider (E_MAINTENANCE, E_NO_PROVIDER).", "Check which server you use.", "server status"),
         CadenceError("CAD-900", "Unknown", "Something unexpected happened.", "Retry, then check the log.", "retry; log 20"),
     )
 
-    fun find(code: String) = all.firstOrNull { it.code.equals(code, true) || it.code.endsWith("-$code") }
+    private val aliases = mapOf("E_AUTH" to "CAD-401", "E_EXPIRED" to "CAD-401", "E_REFRESH" to "CAD-401", "E_RATE" to "CAD-429", "E_MAINTENANCE" to "CAD-503", "E_NO_PROVIDER" to "CAD-503")
+
+    fun find(code: String): CadenceError? {
+        val wanted = aliases[code.uppercase()] ?: code
+        return all.firstOrNull { it.code.equals(wanted, true) || it.code.endsWith("-$wanted") }
+    }
 
     /** Maps a Media3 PlaybackException error code to a Cadence code. */
     fun fromPlayer(errorCode: Int): String = when (errorCode) {

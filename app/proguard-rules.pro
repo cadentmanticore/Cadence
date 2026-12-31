@@ -39,3 +39,6 @@
 -keep class io.livekit.** { *; }
 -dontwarn org.webrtc.**
 -dontwarn livekit.**
+
+# Passkeys: the Play services provider is loaded by name.
+-keep class androidx.credentials.playservices.** { *; }

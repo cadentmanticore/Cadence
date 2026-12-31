@@ -55,6 +55,13 @@
                 <data android:host="www.youtube.com" />
                 <data android:host="youtu.be" />
             </intent-filter>
+            <!-- Pair with a self-hosted server by scanning its QR code with the camera. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cadence" android:host="pair" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

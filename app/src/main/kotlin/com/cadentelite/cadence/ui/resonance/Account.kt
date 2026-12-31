@@ -116,6 +116,7 @@ fun AccountScreen() {
                             }
                         }
                     }
+                    item { AccountsAndPasskeys(user.handle) }
                     item { EmailSection() }
                     item { ServerTerminal() }
                     item { val plus = com.cadentelite.cadence.ui.LocalSettings.current.plus; Card { com.cadentelite.cadence.ui.screens.SwitchRow("Show when I'm typing", "Others in a chat see that you are writing", plus.shareTyping) { v -> app.graph.settings.update { it.plus { copy(shareTyping = v) } } } } }
