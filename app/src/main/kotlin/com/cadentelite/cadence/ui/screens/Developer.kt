@@ -1,6 +1,9 @@
 package com.cadentelite.cadence.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,11 +52,26 @@ import com.cadentelite.cadence.ui.resonance.Pills
 import java.text.DateFormat
 import java.util.Date
 
-private val mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 18.sp, color = Color.White)
+private val mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 18.sp)
+
+/** 0 means "follow the theme" for both colours. */
+private val consoleBackgrounds = listOf("Theme" to 0L, "Black" to 0xFF000000, "Navy" to 0xFF0B1220, "Forest" to 0xFF07150E, "Plum" to 0xFF190B1C, "Paper" to 0xFFF6F1E7, "White" to 0xFFFFFFFF)
+private val consoleInks = listOf("Auto" to 0L, "White" to 0xFFFFFFFF, "Green" to 0xFF5CFF8F, "Amber" to 0xFFFFC857, "Cyan" to 0xFF6FE7FF, "Black" to 0xFF111111)
 
 @Composable
 fun ConsoleScreen() {
     val app = LocalApp.current
+    val plus = LocalSettings.current.plus
+    val theme = MaterialTheme.colorScheme
+    val clipboard = LocalClipboardManager.current
+    val paper = if (plus.consoleBackground == 0L) theme.surfaceContainerLowest else Color(plus.consoleBackground)
+    // An ink that would vanish on the chosen background is replaced with one that reads.
+    val auto = if (paper.luminance() > 0.4f) Color(0xFF111111) else Color(0xFFF2F2F2)
+    val ink = Color(plus.consoleText).takeIf { plus.consoleText != 0L && kotlin.math.abs(it.luminance() - paper.luminance()) > 0.25f } ?: auto
+    val failure = if (paper.luminance() > 0.4f) Color(0xFFB3261E) else Color(0xFFFF8A80)
+    val size = plus.consoleTextSize.sp
+    var styling by remember { mutableStateOf(false) }
+    val past = remember { mutableStateListOf<String>() }
     val output = remember { mutableStateListOf("Cadence Script 1.00. Type help, or server help.") }
     val engine = remember { CadenceScript(AppConsoleHost(app) { output += it }) }
     var input by remember { mutableStateOf("") }
@@ -61,16 +79,39 @@ fun ConsoleScreen() {
     fun run(command: String) {
         if (command.isBlank()) return
         output += "› $command"
+        past.remove(command)
+        past.add(0, command)
         output += runCatching { engine.run(command) }.getOrElse { "error: ${it.message}" }
         while (output.size > 200) output.removeAt(0)
         input = ""
     }
     LaunchedEffect(output.size) { list.animateScrollToItem(output.lastIndex) }
     Column(Modifier.fillMaxSize().imePadding()) {
-        TopBar("Console")
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Color.Black), state = list, contentPadding = PaddingValues(16.dp)) {
-            items(output) { Text(it, style = mono, color = if (it.startsWith("error")) Color(0xFFFF8A80) else Color.White) }
+        TopBar("Console") {
+            Pill("Copy") { clipboard.setText(AnnotatedString(output.joinToString("\n"))); app.toast("Copied") }
+            Pill("Clear") { output.clear(); output += "Cleared." }
+            Pill("Look", styling) { styling = !styling }
         }
+        if (styling) {
+            Pills(consoleBackgrounds, consoleBackgrounds.firstOrNull { it.second == plus.consoleBackground } ?: consoleBackgrounds[0], { "▇ " + it.first }) { (_, v) ->
+                app.graph.settings.update { it.plus { copy(consoleBackground = v) } }
+            }
+            Pills(consoleInks, consoleInks.firstOrNull { it.second == plus.consoleText } ?: consoleInks[0], { "Text: " + it.first }) { (_, v) ->
+                app.graph.settings.update { it.plus { copy(consoleText = v) } }
+            }
+            Pills(listOf(11f, 13f, 15f, 18f), plus.consoleTextSize, { "${it.toInt()} sp" }) { v -> app.graph.settings.update { it.plus { copy(consoleTextSize = v) } } }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().background(paper), state = list, contentPadding = PaddingValues(16.dp)) {
+            items(output) { line ->
+                SelectionContainer {
+                    Text(
+                        line, style = mono.copy(fontSize = size, lineHeight = size * 1.4f, fontWeight = if (line.startsWith("›")) FontWeight.Bold else FontWeight.Normal),
+                        color = if (line.startsWith("error")) failure else ink,
+                    )
+                }
+            }
+        }
+        Pills((past.take(8) + listOf("help", "server help", "clear")).distinct(), "", { it }) { if (it == "clear") output.clear().also { output += "Cleared." } else input = it }
         Row(Modifier.fillMaxWidth().padding(8.dp).padding(bottom = LocalBottomSpace.current)) {
             OutlinedTextField(
                 input, { input = it }, Modifier.weight(1f), textStyle = mono.copy(color = MaterialTheme.colorScheme.onSurface), placeholder = { Text("command") }, maxLines = 4,

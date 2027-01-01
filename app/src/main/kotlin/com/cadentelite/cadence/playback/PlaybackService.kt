@@ -521,7 +521,8 @@ class PlaybackService : MediaLibraryService() {
         val seed = player.currentMediaItem?.toTrack() ?: return
         if (seed.isLocal) return
         radioJob = scope.launch {
-            val more = runCatching { graph.music.radio(seed.id) }.getOrDefault(emptyList())
+            val queued = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
+            val more = runCatching { Mixer.queueFor(graph, seed, exclude = queued) }.getOrDefault(emptyList())
             val existing = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
             val hide = graph.settings.value.hideExplicit
             val blocked = graph.settings.value.blockedArtists

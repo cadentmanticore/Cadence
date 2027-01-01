@@ -130,8 +130,8 @@ class PlayerConnection(private val context: Context, private val graph: Graph) {
         play(listOf(track))
         if (track.isLocal) return
         graph.scope.launch {
-            val more = runCatching { graph.music.radio(track.id) }.getOrDefault(emptyList())
-            val rest = visible(more).filter { it.id != track.id }.take(40)
+            val more = runCatching { Mixer.queueFor(graph, track) }.getOrDefault(emptyList())
+            val rest = visible(more).filter { it.id != track.id }
             val c = controller ?: return@launch
             if (c.currentMediaItem?.mediaId == track.id) {
                 // Drop anything added meanwhile so there are no duplicates.

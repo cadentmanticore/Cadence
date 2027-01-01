@@ -142,6 +142,26 @@ class MainActivity : FragmentActivity() {
 
     private fun openLink(uri: Uri) {
         if (uri.scheme == "cadence") {
+            if (uri.host == "invite") {
+                val code = uri.lastPathSegment?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{4,60}")) } ?: return
+                // A link on any web page could point here, so joining always asks first.
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Join with this invite?")
+                    .setMessage("You will join a space on your Cadence server.")
+                    .setPositiveButton("Join") { _, _ ->
+                        graph.scope.launch {
+                            val result = runCatching { graph.api.post<com.cadentelite.cadence.resonance.Redeemed>("invite/$code/redeem") }
+                            result.onSuccess { pendingRoute.value = "community/space/${it.id}" }
+                                .onFailure {
+                                    android.widget.Toast.makeText(applicationContext, it.message ?: "That invite did not work", android.widget.Toast.LENGTH_LONG).show()
+                                    pendingRoute.value = "together"
+                                }
+                        }
+                    }
+                    .setNegativeButton("Not now", null)
+                    .show()
+                return
+            }
             if (uri.host == "pair") {
                 val pairing = com.cadentelite.cadence.resonance.parsePairing(uri.toString()) ?: return
                 android.app.AlertDialog.Builder(this)

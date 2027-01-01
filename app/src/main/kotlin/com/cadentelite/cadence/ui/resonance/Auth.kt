@@ -73,6 +73,7 @@ fun AuthScreen(onDone: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     var mode by remember { mutableStateOf("Create account") }
     var server by remember { mutableStateOf(api.server) }
+    var editServer by remember { mutableStateOf(false) }
     var handle by remember { mutableStateOf("") }
     var display by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -118,8 +119,8 @@ fun AuthScreen(onDone: () -> Unit) {
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = LocalBottomSpace.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { listOf(":cd_logo:", ":cd_headphones:", ":cd_heart:", ":cd_fire:").forEach { Emoji(it, 44.dp) } }
-        Text("Reso\nnance.", style = display(68))
+        Emoji(":cd_logo:", 52.dp)
+        Text("Resonance", style = display(52), maxLines = 1, softWrap = false)
         Text("Rooms, spaces, friends and leaderboards. One Cadence account.", color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         if (recovery.isNotEmpty()) {
@@ -154,7 +155,13 @@ fun AuthScreen(onDone: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Create account", "Sign in", "Recover", "Email code").forEach { m -> Pill(m, m == mode) { mode = m } }
         }
-        Field(server, "Cadence server address", Icons.Rounded.Dns) { server = it.trim() }
+        // The published server is used without asking. It can still be changed.
+        if (editServer || api.server.isBlank()) Field(server, "Cadence server address", Icons.Rounded.Dns) { server = it.trim() }
+        else Text(
+            "Server: ${api.server.substringAfter("://")}  ·  Change",
+            Modifier.springClick { editServer = true }.padding(vertical = 4.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (mode == "Email code") {
             EmailSignIn(server, onDone)
             return@Column

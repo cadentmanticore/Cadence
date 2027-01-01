@@ -67,7 +67,8 @@ class Providers(private val http: OkHttpClient, private val settings: () -> Sett
                 com.cadentelite.cadence.discover.Catalog(http, settings).search(source, query)
             else -> OtherSources.search(source, query)
         }
-        if (source == MusicSource.RADIO || source == MusicSource.ARCHIVE) found else Matcher.rank(query, found)
+        if (source == MusicSource.RADIO || source == MusicSource.ARCHIVE) found
+        else com.cadentelite.cadence.algorithm.Relevance.clean(Matcher.rank(query, found), query)
     }
 
     suspend fun stream(id: String, high: Boolean): AudioStream = withContext(Dispatchers.IO) {

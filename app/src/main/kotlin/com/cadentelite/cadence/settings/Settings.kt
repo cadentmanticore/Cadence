@@ -213,7 +213,7 @@ data class Extra(
 data class Settings(
     // Appearance
     val theme: ThemeMode = ThemeMode.BLACK,
-    val accent: AccentSource = AccentSource.ARTWORK,
+    val accent: AccentSource = AccentSource.CUSTOM,
     val accentHue: Float = 0f,
     val accentSaturation: Float = 0f,
     val cornerRadius: Float = 20f,
@@ -547,7 +547,17 @@ class SettingsStore(private val context: Context, private val scope: CoroutineSc
         migrate(raw?.let { runCatching { json.decodeFromString<Settings>(it) }.getOrNull() } ?: Settings())
 
     /** Settings written by older releases gain the lyrics providers added since. */
-    private fun migrate(s: Settings): Settings = songColors(monochrome(older(s)))
+    private fun migrate(s: Settings): Settings = calm(songColors(monochrome(older(s))))
+
+    /**
+     * 2.00: colour no longer changes on its own unless chosen, and the ribbon and glow screen effects are gone.
+     * Nothing else you set is touched.
+     */
+    private fun calm(s: Settings): Settings {
+        if (s.schema >= 1200) return s
+        val automatic = s.paletteId == "dynamic" && s.accent == AccentSource.ARTWORK && s.accentSaturation == 0f
+        return s.copy(schema = 1200, effect = Effect.NONE, accent = if (automatic) AccentSource.CUSTOM else s.accent)
+    }
 
     /** 1.10: the untouched black and white default now takes its colour from the song. */
     private fun songColors(s: Settings): Settings {

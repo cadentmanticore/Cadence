@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.cadentelite.cadence.Graph
 import com.cadentelite.cadence.R
+import com.cadentelite.cadence.settings.AccentSource
 import com.cadentelite.cadence.settings.ThemeMode
 import com.cadentelite.cadence.ui.LocalSettings
 import com.cadentelite.cadence.ui.resonance.Eyebrow
@@ -89,22 +90,28 @@ private fun SoundField(ink: Color) {
     }
 }
 
-private val suggested = listOf("Arijit Singh", "Taylor Swift", "The Weeknd", "BTS", "Bad Bunny", "Drake", "Billie Eilish", "A. R. Rahman", "Burna Boy", "Daft Punk", "Hans Zimmer", "Shreya Ghoshal")
+internal val regions = listOf("Global / US" to "US", "UK" to "GB", "India" to "IN", "Korea" to "KR", "Japan" to "JP", "Brazil" to "BR", "Mexico" to "MX", "France" to "FR", "Germany" to "DE", "Nigeria" to "NG", "Same as phone" to "")
+
+internal fun suggestionsFor(region: String) = when (region) {
+    "IN" -> listOf("Arijit Singh", "A. R. Rahman", "Shreya Ghoshal", "Anuv Jain", "Diljit Dosanjh", "The Weeknd", "Taylor Swift", "AP Dhillon")
+    "KR" -> listOf("BTS", "NewJeans", "IU", "BLACKPINK", "Stray Kids", "The Weeknd", "Billie Eilish", "DAY6")
+    else -> listOf("Taylor Swift", "The Weeknd", "Billie Eilish", "Drake", "Bad Bunny", "Daft Punk", "Hans Zimmer", "Kendrick Lamar")
+}
 
 @Composable
 fun Onboarding(graph: Graph) {
     val settings = LocalSettings.current
     var step by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { androidx.compose.runtime.mutableStateOf(settings.greetingName) }
-    var artists by rememberSaveable { androidx.compose.runtime.mutableStateOf(settings.plus.interests.joinToString(", ")) }
-    val last = 5
+    var artists by rememberSaveable { androidx.compose.runtime.mutableStateOf(settings.plus.interests.joinToString("\u001f")) }
+    val last = 6
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { step = last }
     val colors = MaterialTheme.colorScheme
     val logo = remember { Animatable(0f) }
     LaunchedEffect(Unit) { logo.animateTo(1f, tween(1400, easing = FastOutSlowInEasing)) }
     BackHandler(step > 0) { step-- }
 
-    fun chosen() = artists.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    fun chosen() = artists.split('\u001f').map { it.trim() }.filter { it.isNotEmpty() }
     fun finish(route: String? = null) {
         graph.settings.update { it.copy(greetingName = name.trim(), onboarded = true).plus { copy(interests = chosen()) } }
         if (route != null) com.cadentelite.cadence.ui.pendingRoute.value = route
@@ -133,28 +140,35 @@ fun Onboarding(graph: Graph) {
                             Text("Cadence", Modifier.graphicsLayer { alpha = logo.value; translationY = (1f - logo.value) * 60f }, style = display(64))
                         }
                         1 -> {
-                            Eyebrow("1 of 4")
+                            Eyebrow("1 of 5")
                             Text("What should\nwe call you?", style = display(46))
                             OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth().padding(top = 24.dp), placeholder = { Text("Your name") }, singleLine = true, shape = CircleShape)
                         }
                         2 -> {
-                            Eyebrow("2 of 4")
-                            Text("Who do you\nplay most?", style = display(46))
-                            Text("Home starts from these, then learns from what you finish and skip.", Modifier.padding(vertical = 14.dp), color = colors.onSurfaceVariant)
+                            Eyebrow("2 of 5")
+                            Text("Black or\nwhite?", style = display(46))
+                            Text("Your choice stays put. Colour only changes by itself if you ask it to.", Modifier.padding(vertical = 14.dp), color = colors.onSurfaceVariant)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                suggested.forEach { a ->
-                                    val on = a in chosen()
-                                    Pill(a, on) { artists = (if (on) chosen() - a else chosen() + a).joinToString(", ") }
+                                listOf("White on black" to ThemeMode.BLACK, "Black on white" to ThemeMode.LIGHT, "Match phone" to ThemeMode.SYSTEM).forEach { (label, mode) ->
+                                    Pill(label, settings.theme == mode) { graph.settings.update { it.copy(theme = mode) } }
                                 }
                             }
-                            OutlinedTextField(artists, { artists = it }, Modifier.fillMaxWidth().padding(top = 16.dp), label = { Text("Or type names, separated by commas") })
+                            Text("Accent colour", Modifier.padding(top = 24.dp, bottom = 10.dp))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Pill("None, keep it clean", settings.accent == AccentSource.CUSTOM) {
+                                    graph.settings.update { it.copy(accent = AccentSource.CUSTOM, accentHue = 0f, accentSaturation = 0f) }
+                                }
+                                Pill("Follow the song", settings.accent == AccentSource.ARTWORK) { graph.settings.update { it.copy(accent = AccentSource.ARTWORK) } }
+                                if (Build.VERSION.SDK_INT >= 31) Pill("From wallpaper", settings.accent == AccentSource.WALLPAPER) { graph.settings.update { it.copy(accent = AccentSource.WALLPAPER) } }
+                            }
                         }
                         3 -> {
-                            Eyebrow("3 of 4")
-                            Text("Black or\nwhite?", style = display(46))
-                            Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("Black" to ThemeMode.BLACK, "White" to ThemeMode.LIGHT, "Match phone" to ThemeMode.SYSTEM).forEach { (label, mode) ->
-                                    Pill(label, settings.theme == mode) { graph.settings.update { it.copy(theme = mode) } }
+                            Eyebrow("3 of 5")
+                            Text("Where is your\nmusic from?", style = display(40))
+                            Text("This decides charts and new releases, so they are not just whatever your SIM card says.", Modifier.padding(vertical = 14.dp), color = colors.onSurfaceVariant)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                regions.forEach { (label, code) ->
+                                    Pill(label, settings.region == code) { graph.settings.update { it.copy(region = code) } }
                                 }
                             }
                             Text("How adventurous should suggestions be?", Modifier.padding(top = 28.dp, bottom = 10.dp))
@@ -165,9 +179,15 @@ fun Onboarding(graph: Graph) {
                             }
                         }
                         4 -> {
-                            Eyebrow("4 of 4")
+                            Eyebrow("4 of 5")
+                            Text("Who do you\nplay most?", style = display(46))
+                            Text("Search anyone. Home starts from these, then learns from what you finish and skip.", Modifier.padding(vertical = 14.dp), color = colors.onSurfaceVariant)
+                            ArtistPicker(graph, chosen(), suggestionsFor(settings.region)) { artists = it.joinToString("\u001f") }
+                        }
+                        5 -> {
+                            Eyebrow("5 of 5")
                             Text("Two quick\npermissions.", style = display(46))
-                            Text("Notifications show playback controls. Audio access lists the music already on your phone.", Modifier.padding(top = 14.dp), color = colors.onSurfaceVariant)
+                            Text("Notifications show playback controls and pings. Audio access lists the music already on your phone.", Modifier.padding(top = 14.dp), color = colors.onSurfaceVariant)
                         }
                         else -> {
                             Eyebrow("Ready")
@@ -183,7 +203,7 @@ fun Onboarding(graph: Graph) {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 when (step) {
-                    4 -> permissions.launch(
+                    5 -> permissions.launch(
                         if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_MEDIA_AUDIO)
                         else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE),
                     )

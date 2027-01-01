@@ -2,6 +2,8 @@ package com.cadentelite.cadence.ui
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -120,6 +122,21 @@ private fun monochrome(dark: Boolean, black: Boolean): ColorScheme {
     }
 }
 
+/** A background you chose. Text turns light or dark with it, and cards are tinted from it, so nothing disappears. */
+internal fun withBackground(base: ColorScheme, argb: Long): ColorScheme {
+    if (argb == 0L) return base
+    val paper = Color(argb)
+    val ink = if (paper.luminance() > 0.35f) Color(0xFF111111) else Color(0xFFF5F5F5)
+    fun tint(amount: Float) = lerp(paper, ink, amount)
+    return base.copy(
+        background = paper, onBackground = ink, surface = paper, onSurface = ink, onSurfaceVariant = tint(0.72f),
+        surfaceContainerLowest = paper, surfaceContainerLow = tint(0.04f), surfaceContainer = tint(0.07f),
+        surfaceContainerHigh = tint(0.11f), surfaceContainerHighest = tint(0.15f), surfaceVariant = tint(0.11f),
+        outline = tint(0.45f), outlineVariant = tint(0.2f), primary = if (base.primary.luminance() > 0.35f == paper.luminance() > 0.35f) ink else base.primary,
+        onPrimary = if (base.primary.luminance() > 0.35f == paper.luminance() > 0.35f) paper else base.onPrimary,
+    )
+}
+
 @Composable
 fun CadenceTheme(settings: Settings, artUrl: String?, content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -150,7 +167,7 @@ fun CadenceTheme(settings: Settings, artUrl: String?, content: @Composable () ->
     }
 
     // Applied at once: animating the scheme recomposed every screen on every frame.
-    var colors = target
+    var colors = withBackground(target, settings.plus.appBackground)
     if (settings.background != AppBackground.OFF) {
         // Let the chosen background show through cards; sheets and dialogs stay nearly solid.
         val a = settings.surfaceOpacity

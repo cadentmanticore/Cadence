@@ -1,5 +1,6 @@
 package com.cadentelite.cadence.settings
 
+import com.cadentelite.cadence.algorithm.QueueStyle
 import kotlinx.serialization.Serializable
 
 @Serializable enum class LyricsEnter(val label: String) {
@@ -78,4 +79,14 @@ data class Plus(
     val dither: Boolean = true,
     val parametric: List<PeqBand> = emptyList(),
     val shareTyping: Boolean = true,
+    // Added in 2.00
+    val queueStyle: QueueStyle = QueueStyle.BALANCED,
+    val avoidRepeatHours: Int = 6,
+    val languages: List<String> = emptyList(),
+    val moreSources: Boolean = false,
+    /** ARGB; 0 follows the theme. */
+    val appBackground: Long = 0,
+    val consoleBackground: Long = 0,
+    val consoleText: Long = 0,
+    val consoleTextSize: Float = 13f,
 )

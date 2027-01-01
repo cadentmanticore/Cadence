@@ -113,6 +113,9 @@ val settingsEntries: List<Entry> = buildList {
     // Themes
     add(block("appearance", "Theme gallery", "Themes", "basic advanced cozy azure toxic inferno water celestial sakura color palette") { s, u -> ThemeGallery(s, u) })
     val dynamic: (Settings) -> Boolean = { it.paletteId == "dynamic" }
+    add(choice("appearance", "Dynamic colors", "Background colour", listOf(0L, 0xFF000000, 0xFF101014, 0xFF0B1220, 0xFF07150E, 0xFF190B1C, 0xFF1C1410, 0xFFF6F1E7, 0xFFFFFFFF),
+        { v -> mapOf(0L to "Theme", 0xFF000000 to "Black", 0xFF101014 to "Graphite", 0xFF0B1220 to "Navy", 0xFF07150E to "Forest", 0xFF190B1C to "Plum", 0xFF1C1410 to "Coffee", 0xFFF6F1E7 to "Paper", 0xFFFFFFFF to "White")[v] ?: "Custom" },
+        "wallpaper paint canvas", get = { it.plus.appBackground }) { plus { copy(appBackground = it) } })
     add(choice("appearance", "Dynamic colors", "Mode", ThemeMode.entries, { it.label }, "dark light amoled black", dynamic, { it.theme }) { copy(theme = it) })
     add(choice("appearance", "Dynamic colors", "Color comes from", AccentSource.entries.filter { it != AccentSource.WALLPAPER || Build.VERSION.SDK_INT >= 31 }, { it.label }, "accent material you", dynamic, { it.accent }) { copy(accent = it) })
     add(slider("appearance", "Dynamic colors", "Accent hue", 0f..360f, { "${it.toInt()}°" }, "color", show = dynamic, get = { it.accentHue }) { copy(accentHue = it, accent = AccentSource.CUSTOM) })
@@ -144,10 +147,12 @@ val settingsEntries: List<Entry> = buildList {
     // Liquid glass
 
     // Motion
+    add(link("sources", "Taste", "Your taste and queue", "Energy, variety, artists and region", "taste", "recommendations queue suggestions language"))
+    add(toggle("sources", "Search", "Show every music source", "Adds QQ, KuGou, Bandcamp and Archive, which are often noisy", "providers clickbait", get = { it.plus.moreSources }) { plus { copy(moreSources = it) } })
     add(choice("motion", "Transitions", "Page transition", Transition.entries, { it.label }, "animation", get = { it.transition }) { copy(transition = it) })
     add(slider("motion", "Transitions", "Animation speed", 0.5f..2f, { "%.1f×".format(it) }, steps = 5, get = { it.animationSpeed }) { copy(animationSpeed = it) })
     add(toggle("motion", "Transitions", "Bouncy touches", "Buttons and tabs spring when pressed", "press scale", get = { it.pressBounce }) { copy(pressBounce = it) })
-    add(choice("motion", "Effects", "Screen effect", Effect.entries, { it.label }, "visualizer aurora pulse edge ribbons reactive", get = { it.effect }) { copy(effect = it) })
+    if (false) add(choice("motion", "Effects", "Screen effect", Effect.entries, { it.label }, "visualizer aurora pulse edge ribbons reactive", get = { it.effect }) { copy(effect = it) })
     add(slider("motion", "Effects", "Effect strength", 0.1f..1f, pct, "intensity", show = { it.effect != Effect.NONE }, get = { it.effectAmount }) { copy(effectAmount = it) })
     add(toggle("motion", "Effects", "Dancing bars in player", "Animated while music plays", "visualizer", get = { it.visualizer }) { copy(visualizer = it) })
     add(toggle("motion", "Touch", "Haptic feedback", keywords = "vibration", get = { it.haptics }) { copy(haptics = it) })

@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.cadentelite.cadence.Graph
+import com.cadentelite.cadence.playback.asListen
 import com.cadentelite.cadence.R
 import com.cadentelite.cadence.discover.Release
 import com.cadentelite.cadence.model.Page
@@ -111,7 +112,7 @@ private object HomeCache {
     var similar: List<Pair<String, Shelf>> = emptyList()
 }
 
-private fun SongEntity.listen() = Listen(id, title, artist, durationSec, playCount, playedMs, lastPlayed, likedAt != null)
+private fun SongEntity.listen() = asListen()
 
 private fun tuningOf(s: com.cadentelite.cadence.settings.Settings) =
     Tuning(s.plus.discovery.toDouble(), s.plus.artistVariety, s.plus.matchMyLanguages)
@@ -230,6 +231,12 @@ fun HomeScreen() {
         HomeCache.similar = shelves
     }
 
+    var mine by remember { mutableStateOf(emptyList<Release>()) }
+    val favourites = remember(artists, settings.plus.interests) { (artists.map { it.artist.substringBefore(",").trim() } + settings.plus.interests).distinctBy { it.lowercase() } }
+    LaunchedEffect(favourites.take(8), settings.region, refresh) {
+        if (favourites.isNotEmpty()) runCatching { app.graph.catalog.releasesBy(favourites) }.onSuccess { mine = it }
+    }
+
     fun mix(artist: String) {
         app.toast("Building your $artist mix…")
         app.graph.scope.launch {
@@ -260,7 +267,7 @@ fun HomeScreen() {
 
             settings.homeSections.forEach { section ->
                 if (chip != null && section != HomeSection.MOODS && section != HomeSection.DISCOVER) return@forEach
-                if (focused && (section == HomeSection.CHARTS || section == HomeSection.RELEASES)) return@forEach
+                if (focused && section == HomeSection.CHARTS) return@forEach
                 if (focused && chip == null && section == HomeSection.DISCOVER && account == null) return@forEach
                 when (section) {
                     HomeSection.MOODS -> if (chips.isNotEmpty()) item(key = "chips") {
@@ -358,9 +365,9 @@ fun HomeScreen() {
                             }
                         }
                     }
-                    HomeSection.RELEASES -> if (releases.isNotEmpty()) titled("releases", "Popular albums") {
+                    HomeSection.RELEASES -> (if (focused) mine else releases).let { shown -> if (shown.isNotEmpty()) titled("releases", if (focused) "New from your artists" else "Popular albums") {
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(releases) { r ->
+                            items(shown) { r ->
                                 Column(
                                     Modifier.width(settings.gridCards.dp).clip(MaterialTheme.shapes.medium).clickable {
                                         app.graph.scope.launch {
@@ -376,7 +383,7 @@ fun HomeScreen() {
                                 }
                             }
                         }
-                    }
+                    } }
                     HomeSection.PLAYLISTS -> if (playlists.isNotEmpty()) titled("playlists", "Your playlists", "Library", { app.navigate("library") }) {
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(playlists) { p ->
@@ -405,11 +412,16 @@ fun HomeScreen() {
                         when {
                             current != null -> items(
                                 if (!focused || chip != null) current.shelves else current.shelves.mapNotNull { shelf ->
-                                    // Songs the ranker rejects are removed; albums and playlists stay.
-                                    val kept = shelf.items.filter { item ->
-                                        item !is SongItem || Ranker.score(Candidate(item.track.id, item.track.title, item.track.artist, Source.ACCOUNT), taste, tuningOf(settings)) != null
+                                    // A country's generic rows ("Indian music", "Positive vibes") are not your taste.
+                                    // A row stays only when a good part of it is by people you actually play.
+                                    val mine = shelf.items.filter { item ->
+                                        val line = if (item is SongItem) item.track.artist else "${item.title} ${item.subtitle}"
+                                        taste.affinity(line) > 0.0 || taste.topArtists(25).any { line.contains(it, ignoreCase = true) }
                                     }
-                                    if (kept.isEmpty()) null else shelf.copy(items = kept)
+                                    val rest = shelf.items.filter { item ->
+                                        item !in mine && (item !is SongItem || Ranker.score(Candidate(item.track.id, item.track.title, item.track.artist, Source.ACCOUNT), taste, tuningOf(settings)) != null)
+                                    }
+                                    if (mine.size * 4 >= shelf.items.size && mine.isNotEmpty()) shelf.copy(items = mine + rest) else null
                                 },
                             ) { ShelfRow(it) }
                             error != null -> item(key = "error") {
@@ -487,11 +499,12 @@ private fun HomeHeader() {
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { app.navigate("recognize") }) { Icon(Icons.Rounded.Mic, "Recognise music") }
             IconButton(onClick = { app.navigate("history") }) { Icon(Icons.Rounded.History, "History") }
+            com.cadentelite.cadence.ui.resonance.InboxBell()
             IconButton(onClick = { app.navigate("settings") }) { Icon(Icons.Rounded.Settings, "Settings") }
-            IconButton(onClick = { app.navigate(if (account == null) "login" else "settings/account") }) {
+            IconButton(onClick = { app.navigate("accounts") }) {
                 val avatar = account?.avatar
-                if (avatar != null) AsyncImage(avatar, "Account", Modifier.size(30.dp).clip(CircleShape))
-                else Icon(Icons.Rounded.AccountCircle, "Sign in")
+                if (avatar != null) AsyncImage(avatar, "Accounts", Modifier.size(30.dp).clip(CircleShape))
+                else Icon(Icons.Rounded.AccountCircle, "Accounts")
             }
         }
         if (settings.homeGreeting) {

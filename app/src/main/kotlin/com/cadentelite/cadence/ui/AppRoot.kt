@@ -302,6 +302,10 @@ fun AppRoot(graph: Graph) {
                     composable("about") { AboutScreen() }
                     composable("login") { LoginScreen() }
                     composable("ambient") { AmbientScreen() }
+                    composable("taste") { com.cadentelite.cadence.ui.screens.TasteScreen() }
+                    composable("accounts") { com.cadentelite.cadence.ui.screens.AccountsHub() }
+                    composable("inbox") { com.cadentelite.cadence.ui.resonance.InboxScreen() }
+                    composable("community/social/{tab}") { com.cadentelite.cadence.ui.resonance.SocialScreen(it.arguments?.getString("tab").orEmpty()) }
                     composable("aodedit") { com.cadentelite.cadence.ui.screens.AodEditScreen() }
                     composable("playerlayout") { com.cadentelite.cadence.ui.screens.PlayerLayoutScreen() }
                     composable("recognize") { RecognizeScreen() }
@@ -363,7 +367,6 @@ fun AppRoot(graph: Graph) {
                 NerdOverlay(Modifier.padding(start = 8.dp, top = 96.dp, bottom = 96.dp))
             }
         }
-        MusicEffects(settings.effect, settings.effectAmount)
         com.cadentelite.cadence.ui.screens.ChargingWatcher()
         BackHandler(enabled = expansion.targetValue > 0.5f && hasTrack) { app.collapsePlayer() }
         SongMenu()

@@ -66,7 +66,12 @@ import com.cadentelite.cadence.ui.Skeleton
 import com.cadentelite.cadence.ui.TrackRow
 import com.cadentelite.cadence.ui.openItem
 import com.cadentelite.cadence.ui.rememberLoad
+import com.cadentelite.cadence.settings.MusicSource
 import com.cadentelite.cadence.yt.SearchFilter
+import com.cadentelite.cadence.algorithm.Relevance
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -194,9 +199,14 @@ fun SearchScreen() {
                 }
             }
             else -> {
-                val source = com.cadentelite.cadence.ui.LocalSettings.current.musicSource
+                val prefs = com.cadentelite.cadence.ui.LocalSettings.current
+                val source = prefs.musicSource
+                val noisy = setOf(MusicSource.QQ, MusicSource.KUGOU, MusicSource.BANDCAMP, MusicSource.ARCHIVE)
+                val shownSources = MusicSource.entries.filter { m ->
+                    m == source || (prefs.plus.moreSources || m !in noisy) && (m != MusicSource.SUBSONIC || prefs.subsonicUrl.isNotBlank())
+                }
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(com.cadentelite.cadence.settings.MusicSource.entries) { m ->
+                    items(shownSources) { m ->
                         FilterChip(selected = source == m, onClick = { app.graph.settings.update { it.copy(musicSource = m) } }, label = { Text(m.label) }, shape = CircleShape)
                     }
                 }
@@ -228,6 +238,19 @@ fun SearchScreen() {
                 }
                 var extra by remember(submitted, filter) { mutableStateOf(emptyList<Item>()) }
                 var token by remember(submitted, filter, state) { mutableStateOf((state as? Load.Ready)?.value?.continuation) }
+                var sections by remember(submitted) { mutableStateOf(emptyList<Pair<SearchFilter, List<Item>>>()) }
+                LaunchedEffect(submitted) {
+                    // YouTube Music's "All" answers with little more than its top hits, so each kind is asked for too.
+                    sections = coroutineScope {
+                        SearchFilter.entries.filter { it != SearchFilter.ALL }.map { kind ->
+                            async {
+                                val found = runCatching { app.graph.music.search(submitted, kind) }.getOrNull()?.shelves?.flatMap { it.items }.orEmpty()
+                                val useful = found.distinctBy { it.key }.filter { it !is SongItem || !Relevance.isJunk(it.title, submitted) }
+                                kind to useful.take(if (kind == SearchFilter.SONGS) 8 else 6)
+                            }
+                        }.awaitAll().filter { it.second.isNotEmpty() }
+                    }
+                }
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = bottom) {
                     if (matches.isNotEmpty()) {
                         item { SectionTitle("On this phone") }
@@ -238,10 +261,14 @@ fun SearchScreen() {
                         is Load.Failed -> item { ErrorState(state.message, retry) }
                         is Load.Ready -> {
                             val shelves = state.value.shelves
-                            if (shelves.isEmpty()) item { EmptyState("No results", "Try another spelling.") }
+                            if (shelves.isEmpty() && sections.isEmpty()) item { EmptyState("No results", "Try another spelling.") }
                             shelves.forEach { shelf ->
                                 if (shelf.title.isNotBlank() && filter == SearchFilter.ALL) item { SectionTitle(shelf.title) }
                                 items(shelf.items) { ResultRow(it) }
+                            }
+                            if (filter == SearchFilter.ALL) sections.forEach { (kind, found) ->
+                                item { SectionTitle(kind.label, "See all") { filter = kind } }
+                                items(found) { ResultRow(it) }
                             }
                             items(extra) { ResultRow(it) }
                             val next = token

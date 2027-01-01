@@ -116,6 +116,24 @@ class Catalog(client: OkHttpClient, private val settings: () -> Settings) {
         }
     }
 
+    /** The newest records by the artists you play, most recent first. */
+    suspend fun releasesBy(artists: List<String>): List<Release> = withContext(Dispatchers.IO) {
+        val since = java.time.LocalDate.now().minusYears(2).toString()
+        artists.take(8).flatMap { artist ->
+            runCatching {
+                fetch("https://itunes.apple.com/search", "term" to artist, "entity" to "album", "attribute" to "artistTerm", "limit" to "25", "country" to country())["results"].list
+                    .mapNotNull {
+                        val by = it["artistName"].str.orEmpty()
+                        val date = it["releaseDate"].str.orEmpty()
+                        // The catalogue matches loosely, so the artist name is checked again here.
+                        if (!by.contains(artist, ignoreCase = true) || date < since) null
+                        else date to Release(it["collectionName"].str ?: return@mapNotNull null, by, it["artworkUrl100"].str?.replace("100x100", "600x600"))
+                    }
+                    .sortedByDescending { r -> r.first }.take(3)
+            }.getOrDefault(emptyList())
+        }.sortedByDescending { it.first }.map { it.second }.distinctBy { it.title.lowercase() }.take(20)
+    }
+
     suspend fun releases(): List<Release> = withContext(Dispatchers.IO) {
         fetch("https://rss.marketingtools.apple.com/api/v2/${country().lowercase()}/music/most-played/20/albums.json")
             .path("feed", "results").list.mapNotNull {

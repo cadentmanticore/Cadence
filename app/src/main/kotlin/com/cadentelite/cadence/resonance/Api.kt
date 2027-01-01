@@ -116,6 +116,11 @@ class CadenceApi(private val graph: Graph) {
         graph.vault.put(name("access"), reply.access)
         graph.vault.put(name("refresh"), reply.refresh)
         reply.user?.let(::remember)
+        // The owner stays on their own server through app updates and changes to the published address.
+        if (reply.user?.role == "owner" && graph.settings.value.resonanceUrl.isBlank()) {
+            val address = server
+            graph.settings.update { it.copy(extra = it.extra.copy(resonanceUrl = address)) }
+        }
     }
 
     private fun remember(user: User) {

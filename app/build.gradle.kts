@@ -17,7 +17,10 @@ android {
         versionCode = System.getenv("CADENCE_VERSION_CODE")?.toIntOrNull() ?: 1000
         versionName = System.getenv("CADENCE_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.00"
         // Set the repository variable CADENCE_SERVER_URL so the app ships already connected to your server.
-        buildConfigField("String", "RESONANCE_URL", "\"${System.getenv("CADENCE_SERVER_URL").orEmpty().filter { it != '"' && it != '\\' }}\"")
+        val published = rootProject.file("server.json").takeIf { it.exists() }
+            ?.let { Regex("\"url\"\\s*:\\s*\"(https://[^\"\\\\]+)\"").find(it.readText())?.groupValues?.get(1) }
+        val serverUrl = System.getenv("CADENCE_SERVER_URL")?.takeIf { it.isNotBlank() } ?: published.orEmpty()
+        buildConfigField("String", "RESONANCE_URL", "\"${serverUrl.filter { it != '"' && it != '\\' }.trimEnd('/')}\"")
         buildConfigField("String", "SIGNER_SHA256", "\"${System.getenv("CADENCE_SIGNER_SHA256").orEmpty()}\"")
     }
 

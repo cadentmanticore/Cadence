@@ -8,6 +8,18 @@ Optional repository settings: variable `CADENCE_SERVER_URL`; secrets `CADENCE_KE
 `CADENCE_KEY_ALIAS`, `CADENCE_KEY_PASSWORD`. Without the secrets the APK uses a temporary debug key and will not install
 over a copy signed with your own key.
 
+## New in 2.00
+- Accounts hub (top right): Cadence, YouTube Music, GitHub, Spotify, Last.fm, Discord.
+- Notification inbox with owner broadcast and pings (needs cadence-server 2.00).
+- Your taste (Settings > Music sources): queue style, variety, region, artists, never-play list.
+- Queues are rebuilt each time and follow the energy of the song (estimated from titles, not audio analysis).
+- Search "All" lists every kind of result; ringtone, hour-loop and similar bait is filtered out.
+- Console colours, app background colour, community requests, discovery, security and data screens.
+
+### Your server as the default
+Commit `server.json` (`{"url":"https://your.address"}`) to the root of this repository, or type `server publish <url>`
+in the app console as owner. Builds bake that address in, and installed apps refresh it from GitHub.
+
 ## New in 1.10
 - **Theme follows the song.** Colour comes from the cover and glides between songs. With nothing playing it uses your
   wallpaper (Android 12+) or a colour for the time of day. Settings > Appearance.

@@ -71,6 +71,7 @@ fun ResonanceHome() {
     Column(Modifier.fillMaxSize()) {
         TopBar("") {
             if (signedIn) {
+                InboxBell()
                 Pill("Leaderboard") { app.navigate("community/board") }
                 Pill("You", modifier = Modifier.padding(horizontal = 8.dp)) { app.navigate("community/account") }
             }
@@ -101,7 +102,7 @@ private fun Hub() {
             act { api.send("POST", "spaces") { put("name", name) }; reload++ }
         }
         "invite" -> TextPrompt("Join with an invite", placeholder = "Invite code", confirm = "Join", onDismiss = { prompt = null }) { code ->
-            act { api.send("POST", "spaces/join") { put("invite", code) }; reload++ }
+            act { api.send("POST", "spaces/join-by-code") { put("code", code.substringAfterLast('/')) }; reload++ }
         }
         "friend" -> TextPrompt("Add a friend", placeholder = "Their handle", confirm = "Send", onDismiss = { prompt = null }) { handle ->
             act { api.send("POST", "friends") { put("handle", handle) }; app.toast("Request sent"); reload++ }
@@ -111,9 +112,11 @@ private fun Hub() {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 24.dp)) {
             Eyebrow(if (me?.role == "owner") "Signed in as Owner" else if (me?.role == "contributor") "Signed in as Contributor" else "Resonance")
-            Text(me?.name ?: "Community", style = display(46), maxLines = 1)
+            Text(me?.name ?: "Community", style = display(40), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        Pills(listOf("Home", "Spaces", "Messages", "Friends", "Search"), tab, { it }) { tab = it }
+        Pills(listOf("Home", "Spaces", "Messages", "Friends", "Requests", "Discover", "Search", "Security"), tab, { it }) {
+            if (it in listOf("Requests", "Discover", "Search", "Security")) app.navigate("community/social/$it") else tab = it
+        }
         active?.let { room ->
             Card(strong = true, onClick = { app.navigate(chatRoute(room.id, "listening", room.name)) }) {
                 Text("LIVE IN ${room.name.uppercase()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.surface)
