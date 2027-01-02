@@ -1,5 +1,7 @@
 package com.cadentelite.cadence.ui.resonance
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -67,6 +69,11 @@ import com.cadentelite.cadence.ui.LocalSettings
 import com.cadentelite.cadence.ui.TextPrompt
 import com.cadentelite.cadence.ui.emoji.Emoji
 import com.cadentelite.cadence.ui.emoji.EmojiText
+import com.cadentelite.cadence.ui.emoji.rememberEmojiPop
+import com.cadentelite.cadence.ui.emoji.emojiPop
+import com.cadentelite.cadence.ui.emoji.TapEmoji
+import com.cadentelite.cadence.ui.emoji.EmojiBurst
+import com.cadentelite.cadence.ui.emoji.EMOJI_POP_LEAD_MS
 import com.cadentelite.cadence.ui.screens.SliderRow
 import com.cadentelite.cadence.ui.screens.SwitchRow
 import com.cadentelite.cadence.ui.screens.TopBar
@@ -183,12 +190,10 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
             androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             FlowRow(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 plus.quickReactions.forEach { code ->
-                    Box(Modifier.springClick { selected = null; act { api.send("POST", "messages/${m.id}/reactions") { put("emoji", code) }; refresh++ } }) {
-                        Emoji(code, 40.dp, plus.animatedEmoji)
-                    }
+                    TapEmoji(code, 40.dp, plus.animatedEmoji, leadMs = EMOJI_POP_LEAD_MS) { selected = null; act { api.send("POST", "messages/${m.id}/reactions") { put("emoji", code) }; refresh++ } }
                 }
             }
-            com.cadentelite.cadence.ui.emoji.EmojiPicker(plus.animatedEmoji) { code -> selected = null; act { api.send("POST", "messages/${m.id}/reactions") { put("emoji", code) }; refresh++ } }
+            com.cadentelite.cadence.ui.emoji.EmojiPicker(plus.animatedEmoji, leadMs = EMOJI_POP_LEAD_MS) { code -> selected = null; act { api.send("POST", "messages/${m.id}/reactions") { put("emoji", code) }; refresh++ } }
             val clipboard = LocalClipboardManager.current
             FlowRow(Modifier.fillMaxWidth().padding(16.dp).padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Reply") { replyTo = m; selected = null }
@@ -210,7 +215,7 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
         if (isRoom) RoomPanel(channelId, name, kind == "stage", room?.takeIf { it.id == channelId })
         problem?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
         val pinned = page.messages.lastOrNull { it.pinned }
-        if (pinned != null) Text("Pinned: ${pinned.body}", Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), maxLines = 1, style = MaterialTheme.typography.labelMedium)
+        if (pinned != null) EmojiText("Pinned: ${pinned.body}", MaterialTheme.typography.labelMedium, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), animate = false, maxLines = 1)
         LazyColumn(Modifier.weight(1f), state = list, reverseLayout = true, contentPadding = PaddingValues(vertical = 10.dp)) {
             items(page.messages.asReversed(), key = { it.id }) { m ->
                 Bubble(m, open = { selected = m }, vote = { option -> act { api.send("POST", "messages/${m.id}/vote") { put("option", option) }; refresh++ } }) { emoji -> act { api.send("POST", "messages/${m.id}/reactions") { put("emoji", emoji) }; refresh++ } }
@@ -219,7 +224,7 @@ fun ChatScreen(channelId: Int, kind: String, name: String) {
         }
         replyTo?.let { m ->
             Row(Modifier.fillMaxWidth().clickable { replyTo = null }.padding(horizontal = 20.dp, vertical = 4.dp)) {
-                Text("Replying to ${m.author?.name}: ${m.body}   ×", maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                EmojiText("×  Replying to ${m.author?.name}: ${m.body}", maxLines = 1, animate = false, style = MaterialTheme.typography.labelMedium)
             }
         }
         val writing = (page.typing + socketTyping.filterValues { it > System.currentTimeMillis() }.keys).distinct()
@@ -268,7 +273,7 @@ private fun Bubble(m: Message, open: () -> Unit, vote: (Int) -> Unit, react: (St
                     .combinedClickable(onClick = open, onLongClick = open)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
-                m.reply?.let { Text("↪ @${it.handle}: ${it.body}", maxLines = 2, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+                m.reply?.let { EmojiText("↪ @${it.handle}: ${it.body}", MaterialTheme.typography.bodySmall, animate = false, color = colors.onSurfaceVariant, maxLines = 2) }
                 m.poll?.let { poll -> Text(m.body, style = MaterialTheme.typography.titleMedium); PollView(poll, vote) }
                 m.anchor?.let { anchor ->
                     Row(
@@ -291,11 +296,16 @@ private fun Bubble(m: Message, open: () -> Unit, vote: (Int) -> Unit, react: (St
             }
             if (m.reactions.isNotEmpty()) FlowRow(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 m.reactions.forEach { r ->
+                    val pop = rememberEmojiPop()
+                    val scope = rememberCoroutineScope()
                     Row(
-                        Modifier.springClick { react(r.emoji) }.clip(CircleShape).background(if (r.mine) colors.primary else colors.surfaceContainerHigh).padding(horizontal = 9.dp, vertical = 4.dp),
+                        Modifier.springClick { scope.launch { pop.release() }; react(r.emoji) }.clip(CircleShape).background(if (r.mine) colors.primary else colors.surfaceContainerHigh).padding(horizontal = 9.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Emoji(r.emoji, 22.dp, plus.animatedEmoji)
+                        Box(contentAlignment = Alignment.Center) {
+                            EmojiBurst(pop, 22.dp)
+                            Emoji(r.emoji, 22.dp, plus.animatedEmoji, Modifier.emojiPop(pop))
+                        }
                         Text(" ${r.count}", style = MaterialTheme.typography.labelMedium, color = if (r.mine) colors.onPrimary else colors.onSurface)
                     }
                 }

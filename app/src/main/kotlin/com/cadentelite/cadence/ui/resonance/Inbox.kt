@@ -38,6 +38,7 @@ import com.cadentelite.cadence.ui.LocalApp
 import com.cadentelite.cadence.ui.LocalBottomSpace
 import com.cadentelite.cadence.ui.Skeleton
 import com.cadentelite.cadence.ui.emoji.Emoji
+import com.cadentelite.cadence.ui.emoji.EmojiText
 import com.cadentelite.cadence.ui.rememberLoad
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
@@ -128,7 +129,7 @@ fun InboxScreen() {
                         }) {
                             Emoji(kindEmoji(n.kind), 28.dp)
                             Text((if (n.read) "" else "● ") + n.title, style = MaterialTheme.typography.titleMedium)
-                            if (n.body.isNotBlank()) Text(n.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (n.body.isNotBlank()) EmojiText(n.body, color = MaterialTheme.colorScheme.onSurfaceVariant, animate = false, maxLines = 4)
                             Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(n.at)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

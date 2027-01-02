@@ -312,6 +312,7 @@ fun AppRoot(graph: Graph) {
                     composable("together") { com.cadentelite.cadence.ui.resonance.ResonanceHome() }
                     composable("community/board") { com.cadentelite.cadence.ui.resonance.LeaderboardScreen() }
                     composable("community/account") { com.cadentelite.cadence.ui.resonance.AccountScreen() }
+                    composable("community/storage") { com.cadentelite.cadence.ui.resonance.StorageScreen() }
                     composable("community/status") { com.cadentelite.cadence.ui.resonance.StatusScreen() }
                     composable("community/mod") { com.cadentelite.cadence.ui.resonance.ModerationScreen() }
                     composable("community/space/{id}") { com.cadentelite.cadence.ui.resonance.SpaceScreen(it.arguments?.getString("id")?.toIntOrNull() ?: 0) }

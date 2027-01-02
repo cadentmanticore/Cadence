@@ -94,6 +94,7 @@ fun AccountScreen() {
                             Text("Trust ${user.trust}/100", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                    item { Card(onClick = { app.navigate("community/storage") }) { Text("Storage & gifts →", style = MaterialTheme.typography.titleLarge) } }
                     if (user.role == "owner" || user.role == "admin") item { Card(strong = true, onClick = { app.navigate("community/status") }) { Text("Server status →", style = display(30), color = MaterialTheme.colorScheme.surface) } }
                     if (user.role == "owner" || user.role == "admin" || user.role == "moderator") item { Card(onClick = { app.navigate("community/mod") }) { Text("Moderation queue →", style = MaterialTheme.typography.titleLarge) } }
                     item {

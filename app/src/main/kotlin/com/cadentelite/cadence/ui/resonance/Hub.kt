@@ -42,6 +42,7 @@ import com.cadentelite.cadence.ui.LocalSettings
 import com.cadentelite.cadence.ui.Skeleton
 import com.cadentelite.cadence.ui.TextPrompt
 import com.cadentelite.cadence.ui.emoji.Emoji
+import com.cadentelite.cadence.ui.emoji.EmojiText
 import com.cadentelite.cadence.ui.rememberLoad
 import com.cadentelite.cadence.ui.screens.TopBar
 import kotlinx.serialization.json.put
@@ -285,7 +286,7 @@ private fun SearchPeople() {
                 items(found.messages) { m ->
                     Card(onClick = { app.navigate(chatRoute(m.channelId, "text", m.channel)) }) {
                         Eyebrow("#${m.channel} · @${m.handle}")
-                        Text(m.body, maxLines = 3)
+                        EmojiText(m.body, animate = false, maxLines = 3)
                     }
                 }
             }

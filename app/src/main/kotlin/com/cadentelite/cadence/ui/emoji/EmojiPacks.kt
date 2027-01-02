@@ -26,7 +26,7 @@ private fun DrawScope.disc(color: Color, x: Float, y: Float, r: Float) = drawCir
 private fun DrawScope.oval(color: Color, x: Float, y: Float, w: Float, h: Float) = drawOval(color, Offset(x, y), Size(w, h))
 private fun DrawScope.box(brush: Brush, x: Float, y: Float, w: Float, h: Float, r: Float = 8f) = drawRoundRect(brush, Offset(x, y), Size(w, h), CornerRadius(r))
 private fun DrawScope.smileMouth() = arc(30f, 40f, 40f, 34f, 25f, 130f)
-private fun DrawScope.open(top: Float = 40f, w: Float = 46f) = drawArc(MOUTH, 0f, 180f, true, Offset(50f - w / 2, top), Size(w, 40f))
+private fun DrawScope.open(top: Float = 40f, w: Float = 46f) = drawArc(MOUTH, 0f, 180f, true, Offset(50f - w / 2, top - 20f), Size(w, 40f))
 private fun DrawScope.happyEyes(y: Float = 34f) { arc(25f, y, 20f, 14f, 200f, 140f); arc(55f, y, 20f, 14f, 200f, 140f) }
 private fun DrawScope.drop(x: Float, y: Float, alpha: Float = 1f) =
     drawOval(vertical(0xFFBDEBFF, 0xFF1E88E5), Offset(x - 6f, y), Size(12f, 17f), alpha = alpha.coerceIn(0f, 1f))
@@ -51,13 +51,19 @@ private fun DrawScope.animal(fur: Color, inner: Color, pointed: Boolean, t: Floa
     disc(INK, 36f, 50f, 5.5f); disc(INK, 64f, 50f, 5.5f)
 }
 
-private fun DrawScope.thumb(down: Boolean, t: Float) = rotate(if (down) 180f else 0f, Offset(50f, 50f)) {
-    translate(0f, -4f * abs(wave(t))) {
-        val skin = vertical(0xFFFFE082, 0xFFF9A825)
-        box(vertical(0xFF5C6BC0, 0xFF283593), 10f, 46f, 20f, 42f)
-        box(skin, 32f, 44f, 50f, 44f, 14f)
-        box(skin, 40f, 10f, 20f, 48f, 10f)
-        listOf(55f, 66f, 77f).forEach { line(Offset(62f, it), Offset(82f, it), Color(0x66BF6000), 2.5f) }
+private fun DrawScope.thumb(down: Boolean, t: Float) {
+    translate(0f, (if (down) 4f else -4f) * abs(wave(t))) {
+        scale(1f, if (down) -1f else 1f, Offset(50f, 50f)) {
+            box(vertical(0xFF7986CB, 0xFF303F9F), 8f, 46f, 20f, 44f)
+            val palm = Path().apply {
+                moveTo(32f, 48f); cubicTo(44f, 42f, 48f, 28f, 48f, 16f); cubicTo(48f, 4f, 66f, 6f, 66f, 20f)
+                cubicTo(66f, 30f, 63f, 38f, 61f, 44f); lineTo(82f, 44f); cubicTo(96f, 44f, 96f, 58f, 86f, 59f)
+                cubicTo(95f, 63f, 93f, 74f, 83f, 74f); cubicTo(89f, 80f, 85f, 89f, 74f, 89f); lineTo(48f, 89f); lineTo(32f, 84f); close()
+            }
+            drawPath(palm, vertical(0xFFFFE082, 0xFFF59E0B))
+            drawPath(palm, Color(0xFF9A4A08), style = Stroke(3f))
+            listOf(59f, 74f).forEach { line(Offset(66f, it), Offset(86f, it), Color(0x999A4A08), 3f) }
+        }
     }
 }
 
@@ -69,30 +75,30 @@ private fun DrawScope.note(x: Float, y: Float, color: Color) {
 
 /** Name to drawing. Grouped below in [emojiPacks]. */
 val extraEmoji: Map<String, EmojiArt> = linkedMapOf<String, EmojiArt>(
-    "grin" to { t -> face(); eyes(36f); translate(0f, wave(t)) { open(46f, 52f); box(vertical(0xFFFFFFFF, 0xFFE0E0E0), 30f, 48f, 40f, 8f, 3f) } },
-    "rofl" to { t -> rotate(14f * wave(t), Offset(50f, 50f)) { face(); happyEyes(); open(44f, 54f); drop(12f, 40f + 8f * t); drop(88f, 40f + 8f * t) } },
+    "grin" to { t -> face(); eyes(36f); translate(0f, wave(t)) { open(56f, 52f); box(vertical(0xFFFFFFFF, 0xFFE0E0E0), 30f, 56f, 40f, 9f, 3f) } },
+    "rofl" to { t -> rotate(14f * wave(t), Offset(50f, 50f)) { face(); happyEyes(); open(55f, 54f); drop(12f, 40f + 8f * t); drop(88f, 40f + 8f * t) } },
     "kiss" to { t -> face(); happyEyes(); oval(Color(0xFFC2185B), 43f, 58f, 14f, 16f); translate(8f * t, -14f * t) { drawPath(heartPath(70f, 62f, 20f), Color(0xFFFF2D6A), alpha = 1f - t) } },
-    "tongue" to { t -> face(); drawOval(INK, Offset(29f, 30f), Size(12f, 16f)); happyEyesRight(); open(48f, 40f); box(vertical(0xFFFF8A95, 0xFFE53950), 40f, 66f, 20f, 16f + 5f * abs(wave(t)), 10f) },
+    "tongue" to { t -> face(); drawOval(INK, Offset(29f, 30f), Size(12f, 16f)); happyEyesRight(); open(57f, 40f); box(vertical(0xFFFF8A95, 0xFFE53950), 40f, 66f, 20f, 16f + 5f * abs(wave(t)), 10f) },
     "nerd" to { t -> face(); listOf(34f, 66f).forEach { drawCircle(Color.White.copy(alpha = 0.6f), 14f, Offset(it, 42f)); drawCircle(INK, 14f, Offset(it, 42f), style = Stroke(4f)); disc(INK, it + 2f * wave(t), 43f, 5f) }; line(Offset(47f, 40f), Offset(53f, 40f), width = 4f); smileMouth(); box(vertical(0xFFFFFFFF, 0xFFDDDDDD), 43f, 72f, 14f, 9f, 2f) },
     "angel" to { t -> face(); happyEyes(40f); smileMouth(); drawOval(Color(0xFFFFE57F), Offset(26f, 1f + 2f * wave(t)), Size(48f, 13f), style = Stroke(5f)) },
     "devil" to { t -> shape(10f, 34f, 12f, 4f, 34f, 16f, brush = vertical(0xFFCE93D8, 0xFF6A1B9A)); shape(90f, 34f, 88f, 4f, 66f, 16f, brush = vertical(0xFFCE93D8, 0xFF6A1B9A)); ball(Color(0xFFE1A6F0), Color(0xFF9C27B0), Color(0xFF4A0E63)); line(Offset(26f, 34f), Offset(43f, 42f)); line(Offset(74f, 34f), Offset(57f, 42f)); eyes(47f); arc(30f, 44f + wave(t), 40f, 30f, 25f, 130f) },
-    "money" to { t -> face(); listOf(34f, 66f).forEach { disc(Color(0xFF2E7D32), it, 40f, 12f * beat(t)); line(Offset(it, 33f), Offset(it, 47f), Color.White, 3f); arc(it - 5f, 34f, 10f, 6f, 30f, 270f, Color.White, 3f); arc(it - 5f, 40f, 10f, 6f, 210f, 270f, Color.White, 3f) }; open(56f, 38f) },
-    "shush" to { t -> face(); eyes(38f); arc(40f, 62f, 20f, 8f, 0f, 180f); translate(0f, wave(t)) { box(vertical(0xFFFFE082, 0xFFF9A825), 43f, 50f, 14f, 46f, 7f) } },
+    "money" to { t -> face(); listOf(34f, 66f).forEach { disc(Color(0xFF2E7D32), it, 40f, 12f * beat(t)); line(Offset(it, 33f), Offset(it, 47f), Color.White, 3f); arc(it - 5f, 34f, 10f, 6f, 30f, 270f, Color.White, 3f); arc(it - 5f, 40f, 10f, 6f, 210f, 270f, Color.White, 3f) }; open(59f, 38f) },
+    "shush" to { t -> face(); eyes(38f); arc(36f, 60f, 28f, 10f, 20f, 140f); translate(0f, wave(t)) { skin(43f, 52f, 14f, 36f, 7f); skin(34f, 74f, 32f, 22f, 10f); line(Offset(46f, 60f), Offset(54f, 60f), Color(0x669A4A08), 2f) } },
     "shock" to { t -> translate(2f * sin(t * 14 * PI).toFloat(), 0f) { face(); listOf(34f, 66f).forEach { disc(Color.White, it, 40f, 12f); disc(INK, it, 40f, 4f) }; oval(MOUTH, 36f, 56f, 28f, 30f) } },
-    "mindblown" to { t -> ball(Color(0xFFFFF3A8), Color(0xFFFFC928), Color(0xFFE5780A), Offset(50f, 62f), 33f); disc(INK, 39f, 58f, 5f); disc(INK, 61f, 58f, 5f); oval(MOUTH, 42f, 70f, 16f, 18f); scale(0.8f + 0.35f * t, Offset(50f, 26f)) { listOf(Offset(30f, 24f), Offset(50f, 14f), Offset(70f, 24f), Offset(50f, 28f)).forEach { drawCircle(Color(0xFFFF7043), 14f, it, alpha = 1f - t * 0.7f) }; spark(50f, 20f, 12f, Color(0xFFFFEB3B)) } },
-    "melt" to { t -> val drip = 6f * t; drawPath(Path().apply { moveTo(14f, 46f); cubicTo(14f, -2f, 86f, -2f, 86f, 46f); cubicTo(86f, 70f, 98f, 76f + drip, 88f, 88f); cubicTo(70f, 98f, 62f, 80f + drip, 50f, 90f); cubicTo(34f, 100f, 4f, 92f, 14f, 66f); close() }, vertical(0xFFFFF3A8, 0xFFF59E0B)); disc(INK, 36f, 42f, 6f); disc(INK, 66f, 48f, 6f); arc(30f, 46f, 44f, 26f, 30f, 120f) },
+    "mindblown" to { t -> val boom = abs(sin(t * PI).toFloat()); ball(Color(0xFFFFF3A8), Color(0xFFFFC928), Color(0xFFE5780A), Offset(50f, 60f), 36f); disc(Color.White, 38f, 56f, 8f); disc(Color.White, 62f, 56f, 8f); disc(INK, 38f, 56f, 3.5f); disc(INK, 62f, 56f, 3.5f); oval(MOUTH, 41f, 69f, 18f, 20f); scale(0.85f + 0.25f * boom, Offset(50f, 26f)) { listOf(Offset(28f, 24f), Offset(50f, 13f), Offset(72f, 24f), Offset(41f, 24f), Offset(60f, 24f)).forEach { drawCircle(Color(0xFFFF7043), 13f, it) }; disc(Color(0xFFFFB300), 50f, 22f, 12f); spark(50f, 20f, 13f, Color(0xFFFFEB3B)) } },
+    "melt" to { t -> val drip = 6f * abs(sin(t * PI).toFloat()); oval(Color(0xFFF59E0B), 4f - drip, 80f, 92f + 2f * drip, 18f); drawPath(Path().apply { moveTo(16f, 46f); cubicTo(16f, -2f, 84f, -2f, 84f, 46f); cubicTo(84f, 66f, 78f, 70f + drip, 80f, 82f); cubicTo(80f, 94f, 66f, 94f, 66f, 82f); cubicTo(66f, 76f, 56f, 76f, 54f, 86f + drip); cubicTo(52f, 96f, 38f, 96f, 36f, 86f); cubicTo(34f, 72f, 16f, 80f, 16f, 46f); close() }, vertical(0xFFFFF3A8, 0xFFF59E0B)); disc(INK, 36f, 38f, 6f); disc(INK, 65f, 46f, 6f); arc(30f, 42f, 42f, 24f, 35f, 110f) },
     "pleading" to { t -> face(); listOf(33f, 67f).forEach { disc(INK, it, 46f, 13f); disc(Color.White, it - 4f, 41f, 4.5f + wave(t)); disc(Color.White, it + 4f, 50f, 2.5f) }; line(Offset(20f, 28f), Offset(38f, 22f)); line(Offset(80f, 28f), Offset(62f, 22f)); arc(40f, 70f, 20f, 10f, 200f, 140f) },
     "sob" to { t -> face(); happyEyes(36f); oval(MOUTH, 36f, 58f, 28f, 22f); listOf(30f, 70f).forEach { box(vertical(0xFFBDEBFF, 0xFF1E88E5), it - 7f, 44f, 14f, 46f, 7f); drop(it, 70f + 18f * t, 1f - t) } },
-    "hot" to { t -> ball(Color(0xFFFFCCBC), Color(0xFFFF7043), Color(0xFFBF360C)); happyEyes(); open(50f, 36f); box(vertical(0xFFFF8A95, 0xFFE53950), 42f, 68f, 16f, 18f, 8f); drop(14f, 18f + 30f * t, 1f - t); drop(86f, 18f + 30f * t, 1f - t) },
+    "hot" to { t -> ball(Color(0xFFFFCCBC), Color(0xFFFF7043), Color(0xFFBF360C)); happyEyes(); open(60f, 36f); box(vertical(0xFFFF8A95, 0xFFE53950), 42f, 68f, 16f, 18f, 8f); drop(14f, 18f + 30f * t, 1f - t); drop(86f, 18f + 30f * t, 1f - t) },
     "cold" to { t -> translate(1.8f * sin(t * 16 * PI).toFloat(), 0f) { ball(Color(0xFFE1F5FE), Color(0xFF64B5F6), Color(0xFF1565C0)); eyes(40f); box(vertical(0xFFFFFFFF, 0xFFE0E0E0), 30f, 60f, 40f, 16f, 6f); (38..62 step 8).forEach { line(Offset(it.toFloat(), 61f), Offset(it.toFloat(), 75f), Color(0xFF90A4AE), 2f) } } },
     "sick" to { t -> ball(Color(0xFFDCEDC8), Color(0xFF9CCC65), Color(0xFF558B2F)); line(Offset(26f, 36f), Offset(44f, 42f)); line(Offset(26f, 48f), Offset(44f, 42f)); line(Offset(74f, 36f), Offset(56f, 42f)); line(Offset(74f, 48f), Offset(56f, 42f)); arc(34f + 3f * wave(t), 62f, 32f, 18f, 200f, 140f) },
-    "sleepy" to { t -> face(); arc(25f, 36f, 20f, 10f, 20f, 140f); arc(55f, 36f, 20f, 10f, 20f, 140f); oval(MOUTH, 43f, 60f, 14f, 10f + 8f * abs(wave(t))); disc(Color(0xAA81D4FA), 66f, 62f, 6f + 9f * t) },
+    "sleepy" to { t -> face(); arc(25f, 36f, 20f, 10f, 20f, 140f); arc(55f, 36f, 20f, 10f, 20f, 140f); val breath = abs(sin(t * PI).toFloat()); oval(MOUTH, 43f, 60f, 14f, 10f + 8f * breath); disc(Color(0xAA81D4FA), 66f, 62f, 6f + 9f * breath) },
     "meh" to { t -> face(); eyes(40f); line(Offset(34f, 66f), Offset(66f, 66f + 3f * wave(t))) },
     "smirk" to { t -> face(); line(Offset(27f, 32f), Offset(44f, 34f)); line(Offset(73f, 27f - 3f * abs(wave(t))), Offset(56f, 33f)); disc(INK, 38f, 42f, 6f); disc(INK, 67f, 42f, 6f); arc(34f, 46f, 40f, 24f, 20f, 100f) },
     "yum" to { t -> face(); happyEyes(); smileMouth(); oval(Color(0xFFE53950), 54f + 4f * wave(t), 66f, 16f, 14f) },
     "dizzy" to { t -> face(); listOf(34f, 66f).forEach { x -> rotate(360f * t, Offset(x, 41f)) { arc(x - 11f, 30f, 22f, 22f, 0f, 280f, stroke = 4f); arc(x - 5f, 36f, 10f, 10f, 180f, 260f, stroke = 4f) } }; arc(36f, 62f, 28f, 14f, 190f, 160f) },
-    "salute" to { t -> face(); eyes(44f); smileMouth(); rotate(-28f + 4f * wave(t), Offset(22f, 30f)) { box(vertical(0xFFFFE082, 0xFFF9A825), 4f, 22f, 50f, 14f, 7f) } },
-    "hug" to { t -> face(); happyEyes(); smileMouth(); listOf(16f, 84f).forEachIndexed { i, x -> disc(Color(0xFFF9A825), x + (if (i == 0) 4f else -4f) * abs(wave(t)), 74f, 14f) } },
+    "salute" to { t -> face(); eyes(47f); smileMouth(); rotate(-26f + 4f * wave(t), Offset(24f, 30f)) { skin(0f, 23f, 52f, 14f, 7f); listOf(27.5f, 32f).forEach { line(Offset(34f, it), Offset(49f, it), Color(0x999A4A08), 2f) } } },
+    "hug" to { t -> face(); happyEyes(); smileMouth(); val squeeze = 5f * abs(wave(t)); listOf(-1f, 1f).forEach { side -> val x = 50f + side * (31f - squeeze); rotate(side * 24f, Offset(x, 76f)) { listOf(-9f, 0f, 9f).forEach { skin(x + it - 5f, 60f, 10f, 20f, 5f) }; skin(x - 15f, 70f, 30f, 22f, 10f) } } },
 
     "purpleheart" to { t -> heart(0xFFD1A3FF, 0xFF6200EA, t) },
     "blueheart" to { t -> heart(0xFF90CAF9, 0xFF1565C0, t) },

@@ -44,6 +44,7 @@ import com.cadentelite.cadence.ui.LocalApp
 import com.cadentelite.cadence.ui.LocalBottomSpace
 import com.cadentelite.cadence.ui.Skeleton
 import com.cadentelite.cadence.ui.emoji.Emoji
+import com.cadentelite.cadence.ui.emoji.EmojiText
 import com.cadentelite.cadence.ui.rememberLoad
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.put
@@ -110,7 +111,7 @@ private fun RequestsTab() {
             items(dms.requests, key = { "d${it.id}" }) { r ->
                 Card {
                     NameLine(r.from)
-                    Text(r.preview, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    EmojiText(r.preview, color = MaterialTheme.colorScheme.onSurfaceVariant, animate = false, maxLines = 3)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill("Accept", filled = true) { answer("dm-requests/${r.id}/accept") }
                         Pill("Reject") { answer("dm-requests/${r.id}/reject") }
@@ -228,7 +229,7 @@ private fun SearchTab() {
         items(result.messages, key = { "m${it.id}" }) { m ->
             Card(onClick = { app.navigate(chatRoute(m.channelId, "text", m.channel)) }) {
                 Text("@${m.handle.orEmpty()} in ${m.channel}", style = MaterialTheme.typography.labelMedium)
-                Text(m.body, maxLines = 3)
+                EmojiText(m.body, animate = false, maxLines = 3)
             }
         }
     }
